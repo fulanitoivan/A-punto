@@ -16,7 +16,9 @@ import secrets
 import sqlite3
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
@@ -53,6 +55,8 @@ def initialize():
         CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
         CREATE TABLE IF NOT EXISTS messages(
             seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pending_questions(
+            task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
         """)
     os.chmod(DB, 0o600)
 
@@ -75,6 +79,52 @@ def field(data, name, maximum):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def database():
+    return connect()
+
+
+def lesson_answer(user, task, question, history):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise Problem(503, "El chat con IA todavía no está configurado. Inténtalo más tarde.")
+    history_text = "\n".join(
+        ("Estudiante: " if role == "user" else "Tutor: ") + message
+        for role, message in history[-16:]
+    )
+    context = (
+        "Eres el tutor de estudio de A Punto. Ayudas al estudiante a aprender con explicaciones breves, "
+        "pistas graduales, preguntas de práctica y revisión amable de sus intentos. No hagas el trabajo "
+        "para que lo copie, no inventes que has consultado archivos o información personal. Responde en español, "
+        "de forma apropiada para estudiantes adolescentes, y recuerda que esto es orientación educativa. "
+        f"\nTarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
+        f"Estudiante: {user['alias'] or 'Estudiante'}\nConversación previa:\n{history_text or '(ninguna)'}\n"
+        f"Nueva pregunta del estudiante: {question}"
+    )
+    body = json.dumps({
+        "contents": [{"parts": [{"text": context}]}],
+        "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}
+    }).encode()
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?" + urlencode({"key": api_key})
+    request = Request(url, data=body, headers={"Content-Type":"application/json"}, method="POST")
+    try:
+        with urlopen(request, timeout=25) as response:
+            result = json.loads(response.read(1_000_000))
+    except HTTPError as error:
+        if error.code == 429:
+            raise Problem(429, "El chat está recibiendo muchas preguntas. Espera un poco y vuelve a intentarlo.")
+        raise Problem(502, "No se pudo obtener una respuesta del asistente. Inténtalo otra vez.")
+    except (URLError, TimeoutError, OSError):
+        raise Problem(503, "No se pudo conectar con el asistente. Comprueba la conexión e inténtalo otra vez.")
+    try:
+        answer = "".join(part["text"] for candidate in result["candidates"][:1]
+                        for part in candidate["content"]["parts"] if "text" in part).strip()
+    except (KeyError, TypeError):
+        answer = ""
+    if not answer or len(answer)>8000:
+        raise Problem(502, "El asistente no pudo preparar una respuesta. Prueba a reformular tu pregunta.")
+    return answer
 
 
 def task_json(row):
@@ -207,7 +257,8 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("DELETE FROM sessions WHERE expires<=? OR digest=?", (time.time(),digest(self.token())))
             db.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(token),uid,int(time.time())+LIFETIME))
             return {}, token
-        uid = self.user(db)["id"]
+        current_user = self.user(db)
+        uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
         if path == "/api/logout":
@@ -246,8 +297,40 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem(400,"Estado no válido.")
                 db.execute("UPDATE tasks SET done=? WHERE owner=? AND id=?",(data["done"],uid,tid))
             else:
-                db.execute("INSERT INTO messages(task,question,answer) VALUES(?,?,?)",
-                           (tid,field(data,"question",600),field(data,"answer",2000)))
+                raise Problem(400,"Ruta no válida.")
+        elif path == "/api/ask":
+            tid = field(data,"id",32)
+            question = field(data,"question",600)
+            task = db.execute("SELECT id,title,kind,date FROM tasks WHERE owner=? AND id=?",(uid,tid)).fetchone()
+            if task is None:
+                raise Problem(404,"No se encontró la tarea.")
+            if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
+                raise Problem(409,"Esta tarea ya está preparando una respuesta.")
+            db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,question))
+            db.commit()
+            history=[]
+            for message in db.execute("SELECT question,answer FROM messages WHERE task=? ORDER BY seq DESC LIMIT 8",(tid,)):
+                history.extend([["assistant",message["answer"]],["user",message["question"]]])
+            history.reverse()
+            try:
+                answer=lesson_answer(current_user,task,question,history)
+                db.execute("BEGIN IMMEDIATE")
+                pending=db.execute("SELECT question FROM pending_questions WHERE task=?",(tid,)).fetchone()
+                if pending is None or pending["question"]!=question:
+                    raise Problem(409,"La conversación cambió. Vuelve a enviar tu pregunta.")
+                db.execute("INSERT INTO messages(task,question,answer) VALUES(?,?,?)",(tid,question,answer))
+                db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
+                return {"question":question,"answer":answer},None
+            except Problem:
+                if db.in_transaction:db.rollback()
+                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,question))
+                db.commit()
+                raise
+            except Exception:
+                if db.in_transaction:db.rollback()
+                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,question))
+                db.commit()
+                raise Problem(503,"No se pudo completar la respuesta. Inténtalo otra vez.")
         else:
             raise Problem(404,"Ruta no encontrada.")
         return {}, None

@@ -173,28 +173,21 @@ $('#taskform').onsubmit=async e=>{
   month=firstOf(date);selected=data.date;
   tasks.push(task);$('#day-detail').hidden=false;$('#taskdialog').close();render();if(chatAfterSave)openTaskChat(task.id);
 };
-const lessons=[
-  {match:/fracci/i,explain:'El denominador indica en cuántas partes iguales se divide la unidad. Para sumar, expresa las dos fracciones en partes del mismo tamaño.',ask:'¿Cuánto suman 1/2 y 1/4? Empieza convirtiendo la mitad en cuartos.',answer:/3\s*\/\s*4|tres cuartos/i,review:'Una mitad equivale a dos cuartos. Al añadir otro cuarto, ¿cuántos tienes?'},
-  {match:/célula|celula/i,explain:'La célula vegetal tiene orgánulos con funciones distintas. Los cloroplastos captan luz para la fotosíntesis y la pared celular le da soporte.',ask:'¿Qué orgánulo capta la luz en una célula vegetal? Explica cómo ayuda a la planta.',answer:/cloroplast/i,review:'Busca el orgánulo que contiene clorofila. ¿Recuerdas su nombre?'},
-  {match:/revoluci[oó]n francesa/i,explain:'Antes de la Revolución francesa, los estamentos tenían derechos y cargas diferentes. La desigualdad fiscal y la crisis financiera aumentaron la tensión.',ask:'¿Cómo pudo influir el reparto de impuestos entre los estamentos en el descontento?',answer:/privilegi|desigual|tercer estado/i,review:'Piensa en el tercer estado. ¿Qué ocurría cuando una parte de la población soportaba más impuestos?'},
-  {match:/comentario|lectura/i,explain:'Un comentario conecta una interpretación con palabras concretas del texto. Empieza por la idea central y busca una frase que la apoye.',ask:'Elige una frase de tu lectura. ¿Qué idea transmite y qué palabra te da la pista?',review:'Revisa tu interpretación buscando una cita breve. ¿Qué palabra de esa cita respalda tu idea?'}
-];
-function reply(t, message) {
-  const lesson=lessons.find(x=>x.match.test(t.title));
-  if(message==='Ayúdame a dividirlo en pasos')return '1. Dedica 5 minutos a anotar qué necesitas saber sobre «'+t.title+'».\n2. Practica durante 15 minutos con un ejemplo.\n3. Reserva 5 minutos para revisar qué entendiste y apuntar una duda.';
-  if(message==='Explícame el tema')return lesson?.explain || 'Para trabajar «'+t.title+'», localiza el concepto principal en tus apuntes. Intenta definirlo con tus palabras y busca un ejemplo que encaje con esa definición.';
-  if(message==='Hazme preguntas para practicar')return lesson?.ask || 'Sobre «'+t.title+'», ¿cómo explicarías la idea central a un compañero? Incluye un ejemplo y justifica por qué funciona.';
-  if(lesson?.answer?.test(message))return 'Tu intento recoge una idea clave. Ahora justifica ese paso con tus palabras y prueba a aplicarlo a otro ejemplo.';
-  return lesson?.review || 'Para revisar tu intento sobre «'+t.title+'», contrástalo con la definición de tus apuntes. ¿Qué detalle apoya tu explicación y qué cambiarías?';
-}
 async function send(message){
-  const t=tasks.find(t=>t.id===activeId);
+  const task=tasks.find(t=>t.id===activeId);
   const question=message.trim();
-  if(!t||!question)return false;
-  const answer=reply(t,question);
-  if(!await request('message',{id:t.id,question,answer}))return false;
-  t.history.push(['user',question],['assistant',answer]);
-  if(activeId===t.id)renderChat();
+  if(!task||!question)return false;
+  const scroll=$('.study-scroll'),button=$('#sendform button');
+  button.disabled=true;$('#message').disabled=true;
+  const pending=node('div',undefined,'chat-line assistant pending-answer');
+  pending.append(node('small','A Punto'),node('p','Estoy pensando…','bubble assistant'));
+  $('#messages').append(pending);scroll.scrollTop=scroll.scrollHeight;
+  const result=await request('ask',{id:task.id,question});
+  pending.remove();
+  button.disabled=false;$('#message').disabled=false;
+  if(!result)return false;
+  task.history.push(['user',result.question],['assistant',result.answer]);
+  if(activeId===task.id)renderChat();
   return true;
 }
 $('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent);};
