@@ -1,0 +1,266 @@
+"""Servidor local de A Punto. Ejecutar con python3 servidor.py."""
+import argparse
+from collections import defaultdict, deque
+from contextlib import closing
+from datetime import date
+import hashlib
+import hmac
+from http import cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
+DB = DATA / "cuentas.sqlite3"
+PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+          "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js"}
+LIFETIME = 7 * 86400
+attempts = defaultdict(deque)
+lock = threading.Lock()
+
+
+def connect():
+    db = sqlite3.connect(DB, timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    return db
+
+
+def initialize():
+    DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(connect()) as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS users(
+            id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt BLOB NOT NULL,
+            verifier BLOB NOT NULL, avatar TEXT NOT NULL DEFAULT '📚');
+        CREATE TABLE IF NOT EXISTS preferences(
+            owner INTEGER PRIMARY KEY REFERENCES users, alias TEXT NOT NULL,
+            week_start INTEGER NOT NULL, kind TEXT NOT NULL, study_time TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions(
+            digest TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS tasks(
+            id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users, title TEXT NOT NULL,
+            kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
+        CREATE TABLE IF NOT EXISTS messages(
+            seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL);
+        """)
+    os.chmod(DB, 0o600)
+
+
+class Problem(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+
+def derive(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+
+
+def field(data, name, maximum):
+    value = data.get(name)
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+        raise Problem(400, "Revisa los datos del formulario.")
+    return value if name == "password" else value.strip()
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def task_json(row):
+    return {k: (bool(row[k]) if k == "done" else row[k]) for k in ("id","title","kind","date","time","done")}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        super().end_headers()
+
+    def result(self, status, value, cookie=None):
+        data = json.dumps(value, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        if cookie is not None:
+            self.send_header("Set-Cookie", "apunto_session="+cookie+"; HttpOnly; SameSite=Lax; Path=/; Max-Age="+str(LIFETIME if cookie else 0))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def token(self):
+        jar = cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except cookies.CookieError:
+            return ""
+        return jar["apunto_session"].value if "apunto_session" in jar else ""
+
+    def user(self, db):
+        user = db.execute("""SELECT u.id,u.email,u.avatar,COALESCE(p.alias,'') AS alias,
+                             COALESCE(p.week_start,1) AS week_start,COALESCE(p.kind,'Deberes') AS kind,
+                             COALESCE(p.study_time,'16:00') AS study_time
+                             FROM sessions s JOIN users u ON u.id=s.owner LEFT JOIN preferences p ON p.owner=u.id
+                             WHERE s.digest=? AND s.expires>?""", (digest(self.token()), time.time())).fetchone()
+        if user is None:
+            raise Problem(401, "Inicia sesión para abrir tu cuenta.")
+        return user
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path in ("/api/state","/calendario.html","/registro.html"):
+            with closing(connect()) as db:
+                try:
+                    user = self.user(db)
+                except Problem as error:
+                    if path == "/api/state":
+                        return self.result(error.status, {"error":error.message})
+                    if path == "/calendario.html":
+                        return self.redirect("/registro.html?modo=entrar")
+                else:
+                    if path == "/registro.html":
+                        return self.redirect("/calendario.html")
+                    if path == "/api/state":
+                        db.execute("BEGIN")
+                        tasks = {r["id"]:dict(task_json(r),history=[]) for r in db.execute("SELECT * FROM tasks WHERE owner=? ORDER BY date,time", (user["id"],))}
+                        for m in db.execute("""SELECT m.* FROM messages m JOIN tasks t ON t.id=m.task
+                                             WHERE t.owner=? ORDER BY seq""",(user["id"],)):
+                            tasks[m["task"]]["history"].extend([["user",m["question"]],["assistant",m["answer"]]])
+                        return self.result(200, {"user":dict(user),"tasks":list(tasks.values())})
+        name = path.lstrip("/") or "index.html"
+        if name in ("calendario.html","registro.html") and path != "/"+name:
+            return self.redirect("/"+name)
+        file = (ROOT / name).resolve()
+        if not (name in PUBLIC or (ROOT / "assets") in file.parents) or not file.is_file():
+            return self.send_error(404)
+        data = file.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def redirect(self, url):
+        self.send_response(303)
+        self.send_header("Location",url)
+        self.end_headers()
+
+    def do_POST(self):
+        try:
+            if self.headers.get("X-A-Punto") != "1" or self.headers.get_content_type() != "application/json":
+                raise Problem(403, "Solicitud no permitida.")
+            length = int(self.headers.get("Content-Length","0"))
+            if not 0 < length <= 16384:
+                raise Problem(400, "Solicitud no válida.")
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise Problem(400, "Solicitud no válida.")
+            with closing(connect()) as db, db:
+                answer, cookie = self.mutate(db, urlsplit(self.path).path, data)
+            self.result(200, answer, cookie)
+        except Problem as error:
+            self.result(error.status, {"error":error.message})
+        except (ValueError, UnicodeError):
+            self.result(400, {"error":"Revisa los datos enviados."})
+        except sqlite3.Error:
+            self.result(503, {"error":"No se pudo guardar el cambio. Inténtalo otra vez."})
+
+    def mutate(self, db, path, data):
+        if path in ("/api/register","/api/login"):
+            email = field(data,"email",254).lower()
+            password = field(data,"password",256)
+            if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+                raise Problem(400,"Introduce un correo válido.")
+            with lock:
+                queue = attempts[self.client_address[0]]
+                now = time.monotonic()
+                while queue and queue[0] < now-300:
+                    queue.popleft()
+                if len(queue)>=30:
+                    raise Problem(429,"Demasiados intentos. Espera cinco minutos.")
+                queue.append(now)
+            if path == "/api/register":
+                if len(password)<12:
+                    raise Problem(400,"Utiliza al menos 12 caracteres en tu contraseña.")
+                salt = secrets.token_bytes(16)
+                try:
+                    uid = db.execute("INSERT INTO users(email,salt,verifier) VALUES(?,?,?)",
+                                     (email,salt,derive(password,salt))).lastrowid
+                except sqlite3.IntegrityError:
+                    raise Problem(409,"No se pudo crear esta cuenta. Si ya tienes una, inicia sesión.")
+            else:
+                row = db.execute("SELECT * FROM users WHERE email=?",(email,)).fetchone()
+                supplied = derive(password,row["salt"] if row else bytes(16))
+                if not row or not hmac.compare_digest(supplied,row["verifier"]):
+                    raise Problem(401,"El correo o la contraseña son incorrectos.")
+                uid = row["id"]
+            token = secrets.token_urlsafe(32)
+            db.execute("DELETE FROM sessions WHERE expires<=? OR digest=?", (time.time(),digest(self.token())))
+            db.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(token),uid,int(time.time())+LIFETIME))
+            return {}, token
+        uid = self.user(db)["id"]
+        if self.headers.get("X-Cuenta") != str(uid):
+            raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/logout":
+            db.execute("DELETE FROM sessions WHERE digest=?",(digest(self.token()),))
+            return {}, ""
+        if path == "/api/avatar":
+            if data.get("avatar") not in ("📚","✏️","⏰","⭐","🎒"):
+                raise Problem(400,"Elige un avatar de la lista.")
+            db.execute("UPDATE users SET avatar=? WHERE id=?",(data["avatar"],uid))
+        elif path == "/api/preferences":
+            alias = data.get("alias")
+            week = data.get("week_start")
+            kind = data.get("kind")
+            hour = field(data,"study_time",5)
+            if not isinstance(alias,str) or len(alias)>32 or type(week) is not int or week not in (0,1):
+                raise Problem(400,"Revisa el alias y el primer día de la semana.")
+            if kind not in ("Deberes","Estudio","Examen") or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",hour):
+                raise Problem(400,"Revisa el tipo de tarea y la hora.")
+            db.execute("""INSERT INTO preferences(owner,alias,week_start,kind,study_time) VALUES(?,?,?,?,?)
+                          ON CONFLICT(owner) DO UPDATE SET alias=excluded.alias,week_start=excluded.week_start,
+                          kind=excluded.kind,study_time=excluded.study_time""",(uid,alias.strip(),week,kind,hour))
+        elif path == "/api/tasks":
+            title, kind = field(data,"title",80), field(data,"kind",12)
+            day, hour = field(data,"date",10), field(data,"time",5)
+            if day != date.fromisoformat(day).isoformat() or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",hour) or kind not in ("Examen","Estudio","Deberes"):
+                raise Problem(400,"Revisa el tipo, la fecha y la hora.")
+            tid = secrets.token_hex(16)
+            db.execute("INSERT INTO tasks(id,owner,title,kind,date,time) VALUES(?,?,?,?,?,?)",(tid,uid,title,kind,day,hour))
+            return {"id":tid,"title":title,"kind":kind,"date":day,"time":hour,"done":False,"history":[]},None
+        elif path in ("/api/complete","/api/message"):
+            tid = field(data,"id",32)
+            if not db.execute("SELECT 1 FROM tasks WHERE owner=? AND id=?",(uid,tid)).fetchone():
+                raise Problem(404,"No se encontró la tarea.")
+            if path == "/api/complete":
+                if not isinstance(data.get("done"),bool):
+                    raise Problem(400,"Estado no válido.")
+                db.execute("UPDATE tasks SET done=? WHERE owner=? AND id=?",(data["done"],uid,tid))
+            else:
+                db.execute("INSERT INTO messages(task,question,answer) VALUES(?,?,?)",
+                           (tid,field(data,"question",600),field(data,"answer",2000)))
+        else:
+            raise Problem(404,"Ruta no encontrada.")
+        return {}, None
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port",type=int,default=4173)
+    args = parser.parse_args()
+    os.umask(0o077)
+    initialize()
+    server = ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
+    print(f"A Punto en http://127.0.0.1:{args.port}",flush=True)
+    server.serve_forever()

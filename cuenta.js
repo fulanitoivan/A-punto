@@ -1,0 +1,47 @@
+const form=document.querySelector('#auth-form');
+const login=new URLSearchParams(location.search).get('modo')==='entrar';
+const $=selector=>document.querySelector(selector);
+if(login){
+  document.title='Iniciar sesión · A Punto';
+  $('#auth-title').textContent='Iniciar sesión';
+  $('#auth-intro').textContent='Vuelve a tu calendario y a tus conversaciones.';
+  $('#auth-submit').textContent='Entrar en mi cuenta';
+  $('#password-hint').hidden=true;
+  form.elements.password.removeAttribute('minlength');
+  form.elements.password.autocomplete='current-password';
+  $('#switch-copy').textContent='¿Es tu primera vez?';
+  $('#switch-auth').href='registro.html';
+  $('#switch-auth').textContent='Crear cuenta';
+}
+const email=form.elements.email,password=form.elements.password;
+function validate(input){
+  const valid=input.validity.valid && (input!==email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim()));
+  input.setAttribute('aria-invalid',String(!valid));
+  if(input===email)$('#email-note').textContent=valid?'':'Revisa tu dirección de correo.';
+  else{
+    $('#password-hint').hidden=login&&valid;
+    $('#password-hint').textContent=login?'Introduce tu contraseña.':'Utiliza al menos 12 caracteres.';
+  }
+  return valid;
+}
+form.addEventListener('input',e=>{
+  if(e.target.getAttribute('aria-invalid')==='true')validate(e.target);
+  $('#auth-error').textContent='';
+});
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const invalid=[email,password].filter(input=>!validate(input));
+  if(invalid.length){invalid[0].focus();return;}
+  $('#auth-submit').disabled=true;
+  $('#auth-error').textContent='';
+  try{
+    const response=await fetch(login?'/api/login':'/api/register',{
+      method:'POST',headers:{'Content-Type':'application/json','X-A-Punto':'1'},
+      body:JSON.stringify(Object.fromEntries(new FormData(form)))
+    });
+    const data=await response.json();
+    if(!response.ok){$('#auth-error').textContent=data.error;return;}
+    location.replace('calendario.html');
+  }catch{$('#auth-error').textContent='No se pudo conectar con A Punto. Vuelve a intentarlo.';}
+  finally{$('#auth-submit').disabled=false;}
+};
