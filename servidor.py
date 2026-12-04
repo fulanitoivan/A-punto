@@ -257,10 +257,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port",type=int,default=4173)
+    parser.add_argument("--port",type=int,default=os.environ.get("PORT",4173))
     args = parser.parse_args()
     os.umask(0o077)
     initialize()
-    server = ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
-    print(f"A Punto en http://127.0.0.1:{args.port}",flush=True)
+    host = "0.0.0.0" if os.environ.get("RENDER") == "true" else "127.0.0.1"
+    server = ThreadingHTTPServer((host,args.port),Handler)
+    print(f"A Punto en http://{host}:{args.port}",flush=True)
     server.serve_forever()
