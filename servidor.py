@@ -191,8 +191,6 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem(429,"Demasiados intentos. Espera cinco minutos.")
                 queue.append(now)
             if path == "/api/register":
-                if len(password)<12:
-                    raise Problem(400,"Utiliza al menos 12 caracteres en tu contraseña.")
                 salt = secrets.token_bytes(16)
                 try:
                     uid = db.execute("INSERT INTO users(email,salt,verifier) VALUES(?,?,?)",

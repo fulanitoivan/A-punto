@@ -20,7 +20,7 @@ function validate(input){
   if(input===email)$('#email-note').textContent=valid?'':'Revisa tu dirección de correo.';
   else{
     $('#password-hint').hidden=login&&valid;
-    $('#password-hint').textContent=login?'Introduce tu contraseña.':'Utiliza al menos 12 caracteres.';
+    $('#password-hint').textContent='Escribe tu contraseña.';
   }
   return valid;
 }
