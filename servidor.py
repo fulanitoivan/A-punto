@@ -93,7 +93,7 @@ def database():
     return connect()
 
 
-def lesson_answer(user, task, question, history, image_data=None, image_mime=None):
+def lesson_answer(user, task, question, history, attachment=None):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise Problem(503, "El chat con IA todavía no está configurado. Inténtalo más tarde.")
@@ -101,18 +101,27 @@ def lesson_answer(user, task, question, history, image_data=None, image_mime=Non
         "Eres el tutor de estudio de A Punto. Ayudas a aprender con explicaciones breves, pistas graduales, "
         "preguntas de práctica y revisión amable de intentos; no hagas el trabajo para copiar. Responde en español, "
         "de forma apropiada para estudiantes adolescentes. Usa texto plano, sin Markdown, sin asteriscos para negritas, "
-        "sin almohadillas de títulos ni barras invertidas de escape. Si se adjunta una imagen, léela y ayuda con ella; "
-        "si algo no se distingue, pregunta. No afirmes que existe una IA conectada fuera de esta consulta.\n"
+        "sin almohadillas de títulos ni barras invertidas de escape. Si hay adjunto, lee su contenido y ayuda con él; "
+        "si algo no se distingue o no puedes leer el formato, pregunta. No afirmes que existe una IA conectada fuera de esta consulta.\n"
         f"Tarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
         f"Estudiante: {user['alias'] or 'Estudiante'}\nNueva pregunta: {question or 'Ayúdame con la imagen adjunta.'}"
     )}]
-    if image_data:
-        parts.append({"inlineData": {"mimeType": image_mime, "data": image_data}})
+    if attachment:
+        if attachment["mime"].startswith("text/"):
+            parts.append({"text": f"Contenido del archivo {attachment['name']}:\n{attachment['text']}"})
+        else:
+            parts.append({"inlineData": {"mimeType": attachment["mime"], "data": attachment["data"]}})
     contents = []
-    for role, message, old_data, old_mime in history[-16:]:
+    for entry in history[-16:]:
+        role,message=entry[0],entry[1]
+        old_data=entry[2] if len(entry)>2 else None
+        old_mime=entry[3] if len(entry)>3 else None
+        old_text=entry[5] if len(entry)>5 else None
         old_parts = [{"text": message}]
         if old_data:
             old_parts.append({"inlineData": {"mimeType": old_mime, "data": old_data}})
+        if old_text:
+            old_parts.append({"text": f"Contenido del archivo adjunto: {old_text}"})
         contents.append({"role": "user" if role == "user" else "model", "parts": old_parts})
     contents.append({"role": "user", "parts": parts})
     body = json.dumps({"contents": contents, "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}}).encode()
@@ -211,8 +220,9 @@ class Handler(BaseHTTPRequestHandler):
                         tasks = {r["id"]:dict(task_json(r),history=[]) for r in db.execute("SELECT * FROM tasks WHERE owner=? ORDER BY date,time", (user["id"],))}
                         for m in db.execute("""SELECT m.* FROM messages m JOIN tasks t ON t.id=m.task
                                              WHERE t.owner=? ORDER BY seq""",(user["id"],)):
-                            image = base64.b64encode(m["image_data"]).decode("ascii") if m["image_data"] else None
-                            tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"]],["assistant",m["answer"],None,None]])
+                            image = base64.b64encode(m["image_data"]).decode("ascii") if m["image_data"] and not (m["image_mime"] or "").startswith("text/") else None
+                            file_text = m["image_data"].decode("utf-8",errors="replace") if m["image_data"] and (m["image_mime"] or "").startswith("text/") else None
+                            tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"],None,file_text],["assistant",m["answer"],None,None,None,None]])
                         return self.result(200, {"user":dict(user),"tasks":list(tasks.values())})
         name = path.lstrip("/") or "index.html"
         if name in ("calendario.html","registro.html") and path != "/"+name:
@@ -237,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-A-Punto") != "1" or self.headers.get_content_type() != "application/json":
                 raise Problem(403, "Solicitud no permitida.")
             length = int(self.headers.get("Content-Length","0"))
-            limit = 3_000_000 if urlsplit(self.path).path == "/api/ask" else 16384
+            limit = 6_000_000 if urlsplit(self.path).path == "/api/ask" else 16384
             if not 0 < length <= limit:
                 raise Problem(400, "Solicitud no válida.")
             data = json.loads(self.rfile.read(length))
@@ -331,57 +341,80 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(question,str) or len(question)>600:
                 raise Problem(400,"El mensaje es demasiado largo.")
             question=question.strip()
-            image_b64=data.get("image")
-            image_mime=data.get("image_mime")
-            image_bytes=None
-            if image_b64 is not None:
-                if image_mime not in ("image/jpeg","image/png","image/webp") or not isinstance(image_b64,str) or len(image_b64)>2_800_000:
-                    raise Problem(400,"Adjunta una imagen JPG, PNG o WebP de hasta 2 MB.")
+            file_b64=data.get("file")
+            file_mime=data.get("file_mime")
+            file_name=data.get("file_name", "adjunto")
+            attachment=None
+            if file_b64 is not None:
+                allowed={"image/jpeg","image/png","image/webp","application/pdf","text/plain","text/markdown","text/csv"}
+                if file_mime not in allowed or not isinstance(file_b64,str) or len(file_b64)>6_000_000:
+                    raise Problem(400,"Adjunta una imagen, PDF o archivo de texto de hasta 4 MB.")
+                if not isinstance(file_name,str) or len(file_name)>180:
+                    raise Problem(400,"El nombre del archivo no es válido.")
                 try:
-                    image_bytes=base64.b64decode(image_b64,validate=True)
+                    file_bytes=base64.b64decode(file_b64,validate=True)
                 except (ValueError,binascii.Error):
-                    raise Problem(400,"No se pudo leer la imagen. Vuelve a seleccionarla.")
-                if not image_bytes or len(image_bytes)>2_000_000:
-                    raise Problem(400,"La imagen debe ocupar menos de 2 MB.")
-            if not question and not image_bytes:
-                raise Problem(400,"Escribe una pregunta o adjunta una imagen.")
+                    raise Problem(400,"No se pudo leer el archivo. Vuelve a seleccionarlo.")
+                if not file_bytes or len(file_bytes)>4_000_000:
+                    raise Problem(400,"El archivo debe ocupar menos de 4 MB.")
+                attachment={"mime":file_mime,"name":file_name,"data":file_b64}
+                if file_mime.startswith("text/"):
+                    try:
+                        attachment["text"]=file_bytes.decode("utf-8-sig")[:60000]
+                    except UnicodeDecodeError:
+                        raise Problem(400,"El documento debe estar guardado como texto UTF-8.")
+                    attachment["data"]=attachment["text"]
+                    attachment["bytes"]=attachment["text"].encode("utf-8")
+                else:
+                    attachment["bytes"]=file_bytes
+            if not question and not attachment:
+                raise Problem(400,"Escribe una pregunta o adjunta un archivo.")
             task = db.execute("SELECT id,title,kind,date FROM tasks WHERE owner=? AND id=?",(uid,tid)).fetchone()
             if task is None:
                 raise Problem(404,"No se encontró la tarea.")
             if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
                 raise Problem(409,"Esta tarea ya está preparando una respuesta.")
-            stored_question=question or "Ayúdame con la imagen adjunta."
+            stored_question=question or f"Ayúdame con el archivo adjunto: {file_name}."
             db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,stored_question))
             db.commit()
             history=[]
             for message in db.execute("SELECT question,answer,image_data,image_mime FROM (SELECT * FROM messages WHERE task=? ORDER BY seq DESC LIMIT 8) ORDER BY seq",(tid,)):
-                old_image=message["image_data"]
-                old_encoded=base64.b64encode(old_image).decode("ascii") if old_image else None
-                history.extend([["user",message["question"],old_encoded,message["image_mime"] if old_image else None],
-                                ["assistant",message["answer"],None,None]])
+                old_data=message["image_data"]
+                old_mime=message["image_mime"]
+                old_encoded=base64.b64encode(old_data).decode("ascii") if old_data and not (old_mime or "").startswith("text/") else None
+                old_text=old_data.decode("utf-8",errors="replace") if old_data and (old_mime or "").startswith("text/") else None
+                history.extend([["user",message["question"],old_encoded,old_mime,None,old_text],
+                                ["assistant",message["answer"],None,None,None,None]])
             try:
-                answer=lesson_answer(current_user,task,stored_question,history,
-                                     base64.b64encode(image_bytes).decode("ascii") if image_bytes else None,image_mime)
+                answer=lesson_answer(current_user,task,stored_question,history,attachment)
                 db.execute("BEGIN IMMEDIATE")
                 pending=db.execute("SELECT question FROM pending_questions WHERE task=?",(tid,)).fetchone()
                 if pending is None or pending["question"]!=stored_question:
                     raise Problem(409,"La conversación cambió. Vuelve a enviar tu pregunta.")
                 db.execute("INSERT INTO messages(task,question,answer,image_data,image_mime) VALUES(?,?,?,?,?)",
-                           (tid,stored_question,answer,image_bytes,image_mime if image_bytes else None))
+                           (tid,stored_question,answer,attachment["bytes"] if attachment else None,
+                            attachment["mime"] if attachment else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
                 return {"question":stored_question,"answer":answer,
-                        "image":base64.b64encode(image_bytes).decode("ascii") if image_bytes else None,
-                        "image_mime":image_mime if image_bytes else None},None
-            except Problem:
+                        "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
+                        "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
+                        "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
+            except Problem as error:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
                 db.commit()
-                raise
+                return {"error":error.message,"question":stored_question,"answer":None,
+                        "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
+                        "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
+                        "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
             except Exception:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
                 db.commit()
-                raise Problem(503,"No se pudo completar la respuesta. Inténtalo otra vez.")
+                return {"error":"No se pudo completar la respuesta. Inténtalo otra vez.","question":stored_question,"answer":None,
+                        "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
+                        "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
+                        "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
         else:
             raise Problem(404,"Ruta no encontrada.")
         return {}, None

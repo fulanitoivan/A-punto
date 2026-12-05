@@ -116,15 +116,19 @@ function renderChat() {
   $('#task-info').textContent=task.kind+' · '+new Date(task.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
   $('.welcome').hidden=task.history.length>0;
   const messages=$('#messages');messages.replaceChildren();
-  for(const [role,message,image,mime] of task.history){
+  for(const [role,message,image,mime,fileName,fileText] of task.history){
     const line=node('div',undefined,'chat-line '+role);
     const author=node('small',undefined,'chat-author');
     if(role==='assistant'){
       const logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo);
+    }else{
+      const userAvatar=node('span',avatar,'user-avatar');userAvatar.setAttribute('aria-hidden','true');author.append(userAvatar);
     }
     author.append(document.createTextNode(role==='user'?(state.user.alias||'Tú'):'A Punto'));
     line.append(author);
     if(image){const photo=node('img',undefined,'chat-photo');photo.src=`data:${mime};base64,${image}`;photo.alt='Imagen adjunta al mensaje';line.append(photo);}
+    if(fileName){const badge=node('div',undefined,'file-badge');badge.append(node('span',fileName));line.append(badge);}
+    if(fileText){const excerpt=fileText.length>1200?fileText.slice(0,1200)+'…':fileText;line.append(node('pre',excerpt,'file-excerpt'));}
     if(message)line.append(node('p',message,'bubble '+role));
     messages.append(line);
   }
@@ -180,52 +184,68 @@ $('#taskform').onsubmit=async e=>{
   month=firstOf(date);selected=data.date;
   tasks.push(task);$('#day-detail').hidden=false;$('#taskdialog').close();render();if(chatAfterSave)openTaskChat(task.id);
 };
-let selectedPhoto=null;
-const photoInput=$('#photo-input'),photoPreview=$('#photo-preview');
-function clearPhoto(){selectedPhoto=null;photoInput.value='';photoPreview.hidden=true;$('#photo-thumb').removeAttribute('src');$('#photo-name').textContent='';}
-photoInput.onchange=async()=>{
-  const file=photoInput.files?.[0];if(!file)return;
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){showError('Elige una imagen JPG, PNG o WebP.');clearPhoto();return;}
-  if(file.size>10*1024*1024){showError('La imagen original debe ocupar menos de 10 MB.');clearPhoto();return;}
+let selectedFile=null;
+const fileInput=$('#photo-input'),filePreview=$('#photo-preview');
+const ACCEPTED=new Set(['image/jpeg','image/png','image/webp','application/pdf','text/plain','text/markdown','text/csv']);
+function clearFile(){if(selectedFile?.preview)URL.revokeObjectURL(selectedFile.preview);selectedFile=null;fileInput.value='';filePreview.hidden=true;$('#photo-thumb').removeAttribute('src');$('#photo-name').textContent='';}
+fileInput.onchange=async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  if(!ACCEPTED.has(file.type)&&!(/\.(pdf|txt|md|csv)$/i.test(file.name))){showError('Adjunta una imagen, PDF o documento de texto.');clearFile();return;}
+  if(file.size>4*1024*1024){showError('El archivo debe ocupar menos de 4 MB.');clearFile();return;}
+  const mime=ACCEPTED.has(file.type)?file.type:({pdf:'application/pdf',txt:'text/plain',md:'text/markdown',csv:'text/csv'}[file.name.split('.').pop().toLowerCase()]||file.type);
   try{
-    const bitmap=await createImageBitmap(file);
-    const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
-    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-    canvas.getContext('2d',{alpha:false}).drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));
-    if(!blob||blob.size>2_000_000)throw new Error('size');
+    let blob=file;
+    if(mime.startsWith('image/')){
+      const bitmap=await createImageBitmap(file);const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      canvas.getContext('2d',{alpha:false}).drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));if(!blob||blob.size>2_000_000)throw new Error('size');
+    }
     const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
-    selectedPhoto={data,mime:'image/jpeg',preview:URL.createObjectURL(blob),name:file.name};
-    $('#photo-thumb').src=selectedPhoto.preview;$('#photo-name').textContent=file.name;photoPreview.hidden=false;
-  }catch{clearPhoto();showError('No se pudo preparar esa imagen. Prueba con otra.');}
+    selectedFile={data,mime:mime.startsWith('image/')?'image/jpeg':mime,preview:mime.startsWith('image/')?URL.createObjectURL(blob):null,name:file.name,text:mime.startsWith('text/')?await file.text():null};
+    if(selectedFile.text&&selectedFile.text.length>60000)selectedFile.text=selectedFile.text.slice(0,60000);
+    if(selectedFile.text){const textBytes=new TextEncoder().encode(selectedFile.text);let binary='';for(const byte of textBytes)binary+=String.fromCharCode(byte);selectedFile.data=btoa(binary);}
+    if(selectedFile.preview)$('#photo-thumb').src=selectedFile.preview;else $('#photo-thumb').removeAttribute('src');
+    $('#photo-name').textContent=file.name;filePreview.hidden=false;
+  }catch{clearFile();showError('No se pudo preparar ese archivo. Prueba con otro.');}
 };
-$('#remove-photo').onclick=clearPhoto;
-async function send(message,photo=selectedPhoto){
-  const task=tasks.find(t=>t.id===activeId);
-  const question=message.trim();
-  if(!task||(!question&&!photo))return false;
-  const scroll=$('.study-scroll'),button=$('#sendform button');
-  button.disabled=true;$('#message').disabled=true;photoInput.disabled=true;
-  const pending=node('div',undefined,'chat-line assistant pending-answer');
+$('#remove-photo').onclick=clearFile;
+function makeChatLine(role,text,file){
+  const line=node('div',undefined,'chat-line '+role);
+  const author=node('small',undefined,'chat-author');
+  if(role==='assistant'){const logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));}
+  else{const icon=node('span',avatar,'user-avatar');icon.setAttribute('aria-hidden','true');author.append(icon,document.createTextNode(state.user.alias||'Tú'));}
+  line.append(author);
+  if(file?.preview){const image=node('img',undefined,'chat-photo');image.src=file.preview;image.alt='Imagen adjunta al mensaje';line.append(image);}
+  if(file?.name){const badge=node('div',undefined,'file-badge');badge.append(node('span',file.name));line.append(badge);}
+  if(file?.text){line.append(node('pre',file.text.slice(0,1200)+(file.text.length>1200?'…':''),'file-excerpt'));}
+  if(text)line.append(node('p',text,'bubble '+role));
+  return line;
+}
+async function send(message,file=selectedFile){
+  const task=tasks.find(t=>t.id===activeId),question=message.trim();
+  if(!task||(!question&&!file))return false;
+  const taskId=task.id,scroll=$('.study-scroll'),button=$('#sendform button'),field=$('#message');
+  button.disabled=true;field.disabled=true;fileInput.disabled=true;
+  const userLine=makeChatLine('user',question,file);$('#messages').append(userLine);
+  const thinking=node('div',undefined,'chat-line assistant pending-answer');
   const author=node('small',undefined,'chat-author'),logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));
-  pending.append(author,node('p','Estoy pensando…','bubble assistant'));
-  $('#messages').append(pending);scroll.scrollTop=scroll.scrollHeight;
-  const result=await request('ask',{id:task.id,question,image:photo?.data,image_mime:photo?.mime});
-  pending.remove();button.disabled=false;$('#message').disabled=false;photoInput.disabled=false;
+  thinking.append(author,node('p','Pensando…','bubble assistant'));$('#messages').append(thinking);scroll.scrollTop=scroll.scrollHeight;
+  const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name});
+  thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
   if(!result)return false;
-  task.history.push(['user',result.question,result.image,result.image_mime],['assistant',result.answer,null,null]);
-  if(activeId===task.id)renderChat();
-  if(selectedPhoto===photo&&photo)clearPhoto();
+  const fileData=result.file||file?.data||null;
+  task.history.push(['user',question||result.question,fileData,result.file_mime||file?.mime,result.file_name||file?.name,result.file_text||file?.text],
+    ...(result.error?[]:[['assistant',result.answer,null,null,null,null]]));
+  if(activeId===taskId){renderChat();if(result.error)showError(result.error);}
+  if(selectedFile===file&&file)clearFile();
   return true;
 }
 $('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent,null);};
 $('#sendform').onsubmit=async e=>{
-  e.preventDefault();
-  const field=$('#message'),text=field.value,id=activeId,button=e.target.querySelector('button');
+  e.preventDefault();const field=$('#message'),text=field.value,id=activeId,button=e.target.querySelector('button');
   if(button.disabled)return;
-  button.disabled=true;
   if(await send(text)&&activeId===id&&field.value===text)field.value='';
-  button.disabled=false;
 };
 render();
 
@@ -245,6 +265,7 @@ for(const [symbol,name] of avatars){
   button.onclick=async()=>{
     if(await request('avatar',{avatar:symbol})){
       avatar=symbol;paintAvatar();$('#profile-status').textContent='Avatar guardado.';
+      if($('#conversation').open)renderChat();
     }
   };
   $('#avatars').append(button);
