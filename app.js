@@ -1,3 +1,31 @@
+async function showCheckoutStatus() {
+  const status = document.querySelector('#checkout-status');
+  const params = new URLSearchParams(location.search);
+  if (!status || params.get('checkout') !== 'ok') return;
+
+  status.hidden = false;
+  status.textContent = 'Estamos comprobando tu suscripción con Stripe…';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const response = await fetch('/api/billing/config', {cache: 'no-store'});
+      const billing = response.ok ? await response.json() : {};
+      if (billing.authenticated && ['normal', 'plus'].includes(billing.plan)) {
+        const name = billing.plan === 'normal' ? 'Normal' : 'Plus';
+        status.textContent = billing.test_mode
+          ? `Tu suscripción de prueba a ${name} está activa.`
+          : `Tu suscripción a ${name} está activa.`;
+        return;
+      }
+    } catch {
+      // Retry while Stripe delivers the subscription event.
+    }
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+  status.textContent = 'Aún no podemos confirmar tu suscripción. Recarga esta página en unos segundos para comprobarla.';
+}
+
+void showCheckoutStatus();
+
 import {node,key,monthName,firstOf,renderMonth} from './mes.js';
 const $=selector=>document.querySelector(selector);
 let month=firstOf(new Date());
