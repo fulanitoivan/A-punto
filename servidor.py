@@ -325,9 +325,13 @@ class Handler(BaseHTTPRequestHandler):
                           kind=excluded.kind,study_time=excluded.study_time""",(uid,alias.strip(),week,kind,hour))
         elif path == "/api/tasks":
             title, kind = field(data,"title",80), field(data,"kind",12)
-            day, hour = field(data,"date",10), field(data,"time",5)
-            if day != date.fromisoformat(day).isoformat() or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",hour) or kind not in ("Examen","Estudio","Deberes"):
-                raise Problem(400,"Revisa el tipo, la fecha y la hora.")
+            day = field(data,"date",10)
+            hour = data.get("time", "")
+            if not isinstance(hour,str) or len(hour)>5:
+                raise Problem(400,"Revisa la hora opcional.")
+            hour=hour.strip()
+            if day != date.fromisoformat(day).isoformat() or (hour and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",hour)) or kind not in ("Examen","Estudio","Deberes"):
+                raise Problem(400,"Revisa el tipo y el día de la tarea.")
             tid = secrets.token_hex(16)
             db.execute("INSERT INTO tasks(id,owner,title,kind,date,time) VALUES(?,?,?,?,?,?)",(tid,uid,title,kind,day,hour))
             return {"id":tid,"title":title,"kind":kind,"date":day,"time":hour,"done":False,"history":[]},None

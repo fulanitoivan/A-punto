@@ -35,7 +35,7 @@ function updateProgress(){
   if(upcoming){
     const button=node('button',upcoming.title);
     button.onclick=()=>openTaskChat(upcoming.id);
-    next.append(button,node('small',new Date(upcoming.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' · '+upcoming.time));
+    next.append(button,node('small',new Date(upcoming.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})+(upcoming.time?' · '+upcoming.time:'')));
   }else next.append(node('p','Sin tareas próximas.'));
   const visible=tasks.filter(t=>t.date.startsWith(key(month).slice(0,7)));
   const done=visible.filter(t=>t.done).length;
@@ -63,7 +63,7 @@ function renderTask(card,t){
   const open=node('button','Abrir chat','open-chat');
   open.setAttribute('aria-label','Abrir chat de '+t.title);
   open.onclick=()=>openTaskChat(t.id);
-  card.append(node('small',t.time+' · '+t.kind),title,open);
+  card.append(node('small',(t.time?t.time+' · ':'')+t.kind),title,open);
 }
 function displayDay(){
   const date=new Date(selected+'T12:00:00');
@@ -159,7 +159,7 @@ function addTask(date,fromChat=false){
   chatAfterSave=fromChat;
   $('#task-feedback').textContent='';
   const f=$('#taskform');f.reset();f.elements.date.value=date;
-  f.elements.time.value=state.user.study_time;
+  f.elements.time.value='';
   f.elements.kind.value=state.user.kind;
   $('#taskdialog').showModal();f.elements.title.focus();
 }
@@ -172,7 +172,7 @@ $('#taskform').onsubmit=async e=>{
   const data=Object.fromEntries(new FormData(e.target));
   const invalid=Array.from(e.target.elements).find(el=>el.willValidate&&!el.validity.valid);
   if(!data.title.trim()||invalid){
-    $('#task-feedback').textContent=!data.title.trim()?'Escribe el nombre de la tarea.':'Revisa el día y la hora.';
+    $('#task-feedback').textContent=!data.title.trim()?'Escribe el nombre de la tarea.':'Revisa el día de la tarea.';
     (invalid||e.target.elements.title).focus();return;
   }
   const date=new Date(data.date+'T12:00:00');
