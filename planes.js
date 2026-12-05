@@ -1,3 +1,4 @@
+const selectedPlan=new URLSearchParams(location.search).get('plan');
 const dialog=document.querySelector('#coming-dialog');
 let billing={normal_enabled:false,plus_enabled:false,authenticated:false,user_id:null};
 try{
@@ -17,10 +18,15 @@ for(const button of document.querySelectorAll('[data-coming]')){
     button.firstChild.textContent='Suscribirme con Stripe ';
     if(availability)availability.textContent='Suscripción mensual';
   }
+  if(enabled && billing.authenticated && selectedPlan===plan){
+    button.scrollIntoView({block:'center'});
+    button.focus({preventScroll:true});
+  }
   button.addEventListener('click',async()=>{
     document.querySelector('#coming-title').textContent=button.dataset.coming;
     const action=document.querySelector('#coming-action');
-    action.href='registro.html?modo=entrar';
+    action.onclick=null;
+    action.href='registro.html?modo=entrar&plan='+plan;
     if(hasSubscription){
       try{
         const response=await fetch('/api/billing/portal',{method:'POST',headers:{'Content-Type':'application/json','X-A-Punto':'1','X-Cuenta':String(billing.user_id)},body:JSON.stringify({})});
@@ -34,7 +40,7 @@ for(const button of document.querySelectorAll('[data-coming]')){
       dialog.showModal();return;
     }
     if(!billing.authenticated){
-      document.querySelector('#coming-copy').textContent='Inicia sesión con tu cuenta de A Punto para continuar al Checkout de Suscripción mensual. No se aceptarán cargos reales.';
+      document.querySelector('#coming-copy').textContent='Inicia sesión en A Punto. Al volver, podrás continuar a Stripe para contratar el plan mensual.';
       action.textContent='Iniciar sesión ↗';
       dialog.showModal();return;
     }

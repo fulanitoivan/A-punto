@@ -1,4 +1,5 @@
 const form=document.querySelector('#auth-form');
+const plan=new URLSearchParams(location.search).get('plan');
 const login=new URLSearchParams(location.search).get('modo')==='entrar';
 const $=selector=>document.querySelector(selector);
 if(login){
@@ -41,7 +42,7 @@ form.onsubmit=async e=>{
     });
     const data=await response.json();
     if(!response.ok){$('#auth-error').textContent=data.error;return;}
-    location.replace('calendario.html');
+    location.replace(login && ['normal','plus'].includes(plan) ? 'planes.html?plan='+plan : 'calendario.html');
   }catch{$('#auth-error').textContent='No se pudo conectar con A Punto. Vuelve a intentarlo.';}
   finally{$('#auth-submit').disabled=false;}
 };
