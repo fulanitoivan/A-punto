@@ -1,5 +1,7 @@
 """Servidor local de A Punto. Ejecutar con python3 servidor.py."""
 import argparse
+import base64
+import binascii
 from collections import defaultdict, deque
 from contextlib import closing
 from datetime import date
@@ -54,10 +56,16 @@ def initialize():
             kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
         CREATE TABLE IF NOT EXISTS messages(
-            seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL);
+            seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL,
+            image_data BLOB, image_mime TEXT);
         CREATE TABLE IF NOT EXISTS pending_questions(
             task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
         """)
+        columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
+        if "image_data" not in columns:
+            db.execute("ALTER TABLE messages ADD COLUMN image_data BLOB")
+        if "image_mime" not in columns:
+            db.execute("ALTER TABLE messages ADD COLUMN image_mime TEXT")
     os.chmod(DB, 0o600)
 
 
@@ -85,27 +93,29 @@ def database():
     return connect()
 
 
-def lesson_answer(user, task, question, history):
+def lesson_answer(user, task, question, history, image_data=None, image_mime=None):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise Problem(503, "El chat con IA todavía no está configurado. Inténtalo más tarde.")
-    history_text = "\n".join(
-        ("Estudiante: " if role == "user" else "Tutor: ") + message
-        for role, message in history[-16:]
-    )
-    context = (
-        "Eres el tutor de estudio de A Punto. Ayudas al estudiante a aprender con explicaciones breves, "
-        "pistas graduales, preguntas de práctica y revisión amable de sus intentos. No hagas el trabajo "
-        "para que lo copie, no inventes que has consultado archivos o información personal. Responde en español, "
-        "de forma apropiada para estudiantes adolescentes, y recuerda que esto es orientación educativa. "
-        f"\nTarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
-        f"Estudiante: {user['alias'] or 'Estudiante'}\nConversación previa:\n{history_text or '(ninguna)'}\n"
-        f"Nueva pregunta del estudiante: {question}"
-    )
-    body = json.dumps({
-        "contents": [{"parts": [{"text": context}]}],
-        "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}
-    }).encode()
+    parts = [{"text": (
+        "Eres el tutor de estudio de A Punto. Ayudas a aprender con explicaciones breves, pistas graduales, "
+        "preguntas de práctica y revisión amable de intentos; no hagas el trabajo para copiar. Responde en español, "
+        "de forma apropiada para estudiantes adolescentes. Usa texto plano, sin Markdown, sin asteriscos para negritas, "
+        "sin almohadillas de títulos ni barras invertidas de escape. Si se adjunta una imagen, léela y ayuda con ella; "
+        "si algo no se distingue, pregunta. No afirmes que existe una IA conectada fuera de esta consulta.\n"
+        f"Tarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
+        f"Estudiante: {user['alias'] or 'Estudiante'}\nNueva pregunta: {question or 'Ayúdame con la imagen adjunta.'}"
+    )}]
+    if image_data:
+        parts.append({"inlineData": {"mimeType": image_mime, "data": image_data}})
+    contents = []
+    for role, message, old_data, old_mime in history[-16:]:
+        old_parts = [{"text": message}]
+        if old_data:
+            old_parts.append({"inlineData": {"mimeType": old_mime, "data": old_data}})
+        contents.append({"role": "user" if role == "user" else "model", "parts": old_parts})
+    contents.append({"role": "user", "parts": parts})
+    body = json.dumps({"contents": contents, "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}}).encode()
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     request = Request(url, data=body, headers={"Content-Type":"application/json", "x-goog-api-key":api_key}, method="POST")
     try:
@@ -131,6 +141,12 @@ def lesson_answer(user, task, question, history):
                         for part in candidate["content"]["parts"] if "text" in part).strip()
     except (KeyError, TypeError):
         answer = ""
+    # Normaliza respuestas previas del modelo que hayan llegado con escapes Markdown literales.
+    answer = re.sub(r"\\([\\`*_{}\[\]()#+.!|>~-])", r"\1", answer)
+    answer = answer.replace("**", "").replace("__", "").replace("`", "")
+    answer = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", answer)
+    answer = re.sub(r"(?m)^\s*[-*]\s+", "• ", answer)
+    answer = re.sub(r"(?m)^\s*\d+[.)]\s+", "• ", answer)
     if not answer or len(answer)>8000:
         raise Problem(502, "El asistente no pudo preparar una respuesta. Prueba a reformular tu pregunta.")
     return answer
@@ -195,7 +211,8 @@ class Handler(BaseHTTPRequestHandler):
                         tasks = {r["id"]:dict(task_json(r),history=[]) for r in db.execute("SELECT * FROM tasks WHERE owner=? ORDER BY date,time", (user["id"],))}
                         for m in db.execute("""SELECT m.* FROM messages m JOIN tasks t ON t.id=m.task
                                              WHERE t.owner=? ORDER BY seq""",(user["id"],)):
-                            tasks[m["task"]]["history"].extend([["user",m["question"]],["assistant",m["answer"]]])
+                            image = base64.b64encode(m["image_data"]).decode("ascii") if m["image_data"] else None
+                            tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"]],["assistant",m["answer"],None,None]])
                         return self.result(200, {"user":dict(user),"tasks":list(tasks.values())})
         name = path.lstrip("/") or "index.html"
         if name in ("calendario.html","registro.html") and path != "/"+name:
@@ -220,7 +237,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-A-Punto") != "1" or self.headers.get_content_type() != "application/json":
                 raise Problem(403, "Solicitud no permitida.")
             length = int(self.headers.get("Content-Length","0"))
-            if not 0 < length <= 16384:
+            limit = 3_000_000 if urlsplit(self.path).path == "/api/ask" else 16384
+            if not 0 < length <= limit:
                 raise Problem(400, "Solicitud no válida.")
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
@@ -309,35 +327,59 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400,"Ruta no válida.")
         elif path == "/api/ask":
             tid = field(data,"id",32)
-            question = field(data,"question",600)
+            question = data.get("question", "")
+            if not isinstance(question,str) or len(question)>600:
+                raise Problem(400,"El mensaje es demasiado largo.")
+            question=question.strip()
+            image_b64=data.get("image")
+            image_mime=data.get("image_mime")
+            image_bytes=None
+            if image_b64 is not None:
+                if image_mime not in ("image/jpeg","image/png","image/webp") or not isinstance(image_b64,str) or len(image_b64)>2_800_000:
+                    raise Problem(400,"Adjunta una imagen JPG, PNG o WebP de hasta 2 MB.")
+                try:
+                    image_bytes=base64.b64decode(image_b64,validate=True)
+                except (ValueError,binascii.Error):
+                    raise Problem(400,"No se pudo leer la imagen. Vuelve a seleccionarla.")
+                if not image_bytes or len(image_bytes)>2_000_000:
+                    raise Problem(400,"La imagen debe ocupar menos de 2 MB.")
+            if not question and not image_bytes:
+                raise Problem(400,"Escribe una pregunta o adjunta una imagen.")
             task = db.execute("SELECT id,title,kind,date FROM tasks WHERE owner=? AND id=?",(uid,tid)).fetchone()
             if task is None:
                 raise Problem(404,"No se encontró la tarea.")
             if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
                 raise Problem(409,"Esta tarea ya está preparando una respuesta.")
-            db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,question))
+            stored_question=question or "Ayúdame con la imagen adjunta."
+            db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,stored_question))
             db.commit()
             history=[]
-            for message in db.execute("SELECT question,answer FROM messages WHERE task=? ORDER BY seq DESC LIMIT 8",(tid,)):
-                history.extend([["assistant",message["answer"]],["user",message["question"]]])
-            history.reverse()
+            for message in db.execute("SELECT question,answer,image_data,image_mime FROM (SELECT * FROM messages WHERE task=? ORDER BY seq DESC LIMIT 8) ORDER BY seq",(tid,)):
+                old_image=message["image_data"]
+                old_encoded=base64.b64encode(old_image).decode("ascii") if old_image else None
+                history.extend([["user",message["question"],old_encoded,message["image_mime"] if old_image else None],
+                                ["assistant",message["answer"],None,None]])
             try:
-                answer=lesson_answer(current_user,task,question,history)
+                answer=lesson_answer(current_user,task,stored_question,history,
+                                     base64.b64encode(image_bytes).decode("ascii") if image_bytes else None,image_mime)
                 db.execute("BEGIN IMMEDIATE")
                 pending=db.execute("SELECT question FROM pending_questions WHERE task=?",(tid,)).fetchone()
-                if pending is None or pending["question"]!=question:
+                if pending is None or pending["question"]!=stored_question:
                     raise Problem(409,"La conversación cambió. Vuelve a enviar tu pregunta.")
-                db.execute("INSERT INTO messages(task,question,answer) VALUES(?,?,?)",(tid,question,answer))
+                db.execute("INSERT INTO messages(task,question,answer,image_data,image_mime) VALUES(?,?,?,?,?)",
+                           (tid,stored_question,answer,image_bytes,image_mime if image_bytes else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
-                return {"question":question,"answer":answer},None
+                return {"question":stored_question,"answer":answer,
+                        "image":base64.b64encode(image_bytes).decode("ascii") if image_bytes else None,
+                        "image_mime":image_mime if image_bytes else None},None
             except Problem:
                 if db.in_transaction:db.rollback()
-                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,question))
+                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
                 db.commit()
                 raise
             except Exception:
                 if db.in_transaction:db.rollback()
-                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,question))
+                db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
                 db.commit()
                 raise Problem(503,"No se pudo completar la respuesta. Inténtalo otra vez.")
         else:

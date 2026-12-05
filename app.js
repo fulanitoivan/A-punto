@@ -116,9 +116,16 @@ function renderChat() {
   $('#task-info').textContent=task.kind+' · '+new Date(task.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
   $('.welcome').hidden=task.history.length>0;
   const messages=$('#messages');messages.replaceChildren();
-  for(const [role,message] of task.history){
+  for(const [role,message,image,mime] of task.history){
     const line=node('div',undefined,'chat-line '+role);
-    line.append(node('small',role==='user'?(state.user.alias||'Tú'):'A Punto'),node('p',message,'bubble '+role));
+    const author=node('small',undefined,'chat-author');
+    if(role==='assistant'){
+      const logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo);
+    }
+    author.append(document.createTextNode(role==='user'?(state.user.alias||'Tú'):'A Punto'));
+    line.append(author);
+    if(image){const photo=node('img',undefined,'chat-photo');photo.src=`data:${mime};base64,${image}`;photo.alt='Imagen adjunta al mensaje';line.append(photo);}
+    if(message)line.append(node('p',message,'bubble '+role));
     messages.append(line);
   }
   const scroll=$('.study-scroll');scroll.scrollTop=scroll.scrollHeight;
@@ -173,24 +180,45 @@ $('#taskform').onsubmit=async e=>{
   month=firstOf(date);selected=data.date;
   tasks.push(task);$('#day-detail').hidden=false;$('#taskdialog').close();render();if(chatAfterSave)openTaskChat(task.id);
 };
-async function send(message){
+let selectedPhoto=null;
+const photoInput=$('#photo-input'),photoPreview=$('#photo-preview');
+function clearPhoto(){selectedPhoto=null;photoInput.value='';photoPreview.hidden=true;$('#photo-thumb').removeAttribute('src');$('#photo-name').textContent='';}
+photoInput.onchange=async()=>{
+  const file=photoInput.files?.[0];if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){showError('Elige una imagen JPG, PNG o WebP.');clearPhoto();return;}
+  if(file.size>10*1024*1024){showError('La imagen original debe ocupar menos de 10 MB.');clearPhoto();return;}
+  try{
+    const bitmap=await createImageBitmap(file);
+    const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    canvas.getContext('2d',{alpha:false}).drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));
+    if(!blob||blob.size>2_000_000)throw new Error('size');
+    const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+    selectedPhoto={data,mime:'image/jpeg',preview:URL.createObjectURL(blob),name:file.name};
+    $('#photo-thumb').src=selectedPhoto.preview;$('#photo-name').textContent=file.name;photoPreview.hidden=false;
+  }catch{clearPhoto();showError('No se pudo preparar esa imagen. Prueba con otra.');}
+};
+$('#remove-photo').onclick=clearPhoto;
+async function send(message,photo=selectedPhoto){
   const task=tasks.find(t=>t.id===activeId);
   const question=message.trim();
-  if(!task||!question)return false;
+  if(!task||(!question&&!photo))return false;
   const scroll=$('.study-scroll'),button=$('#sendform button');
-  button.disabled=true;$('#message').disabled=true;
+  button.disabled=true;$('#message').disabled=true;photoInput.disabled=true;
   const pending=node('div',undefined,'chat-line assistant pending-answer');
-  pending.append(node('small','A Punto'),node('p','Estoy pensando…','bubble assistant'));
+  const author=node('small',undefined,'chat-author'),logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));
+  pending.append(author,node('p','Estoy pensando…','bubble assistant'));
   $('#messages').append(pending);scroll.scrollTop=scroll.scrollHeight;
-  const result=await request('ask',{id:task.id,question});
-  pending.remove();
-  button.disabled=false;$('#message').disabled=false;
+  const result=await request('ask',{id:task.id,question,image:photo?.data,image_mime:photo?.mime});
+  pending.remove();button.disabled=false;$('#message').disabled=false;photoInput.disabled=false;
   if(!result)return false;
-  task.history.push(['user',result.question],['assistant',result.answer]);
+  task.history.push(['user',result.question,result.image,result.image_mime],['assistant',result.answer,null,null]);
   if(activeId===task.id)renderChat();
+  if(selectedPhoto===photo&&photo)clearPhoto();
   return true;
 }
-$('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent);};
+$('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent,null);};
 $('#sendform').onsubmit=async e=>{
   e.preventDefault();
   const field=$('#message'),text=field.value,id=activeId,button=e.target.querySelector('button');
