@@ -29,6 +29,16 @@ state.study_day=await request('study-day',{day:key(new Date())});
 $('#profile-email').textContent=state.user.email;
 $('#logout').onclick=async()=>{if(await request('logout',{}))location.replace('registro.html?modo=entrar');};
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+function paintMessageQuota(used=state.user.messages_used||0,limit=state.user.messages_limit||5,monthUsed=state.user.messages_month_used||0,monthLimit=state.user.messages_month_limit||60){
+  state.user.messages_used=used;state.user.messages_limit=limit;state.user.messages_month_used=monthUsed;state.user.messages_month_limit=monthLimit;
+  const plan={free:'Gratuito',normal:'Normal',plus:'Plus'}[state.user.plan]||'Gratuito';
+  $('#message-quota-label').textContent=`Hoy: ${Math.max(0,limit-used)} de ${limit} · ${plan}`;
+  $('#message-quota').max=limit;$('#message-quota').value=used;
+  $('#message-quota').setAttribute('aria-valuetext',`${used} de ${limit} mensajes utilizados hoy`);
+  $('#message-month-label').textContent=`Mes: ${Math.max(0,monthLimit-monthUsed)} de ${monthLimit}`;
+  $('#message-month-quota').max=monthLimit;$('#message-month-quota').value=monthUsed;
+  $('#message-month-quota').setAttribute('aria-valuetext',`${monthUsed} de ${monthLimit} mensajes utilizados este mes`);
+}
 function paintStreak(){
   const count=state.study_day?.streak||0;
   $('#streak-count').textContent=count;
@@ -258,6 +268,7 @@ async function send(message,file=selectedFile){
   const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name});
   thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
   if(!result){if(activeId===taskId)renderChat();return false;}
+  if(result.usage)paintMessageQuota(result.usage.used,result.usage.limit,result.usage.month_used,result.usage.month_limit);
   if(result.error){if(activeId===taskId){renderChat();showError(result.error);}return false;}
   task.history.push(['assistant',result.answer,null,null,null,null]);
   if(activeId===taskId)renderChat();
@@ -295,16 +306,23 @@ for(const [symbol,name] of avatars){
   $('#avatars').append(button);
 }
 paintAvatar();
+paintMessageQuota();
 document.querySelectorAll('[data-profile]').forEach(button=>button.onclick=()=>{
   for(const name of ['alias','week_start','kind','study_time'])$('#preferences').elements[name].value=state.user[name];
   $('#profile-count').textContent=tasks.length;
   $('#profile-done').textContent=tasks.filter(t=>t.done).length;
+  const planNames={free:'Gratuito',normal:'Normal',plus:'Plus'};
+  $('#profile-plan').textContent=planNames[state.user.plan]||'Gratuito';
+  $('#profile-messages-left').textContent=`${Math.max(0,(state.user.messages_limit||5)-(state.user.messages_used||0))} hoy · ${Math.max(0,(state.user.messages_month_limit||60)-(state.user.messages_month_used||0))} este mes`;
+  $('#billing-manage').hidden=!state.user.stripe_customer;
+  paintMessageQuota();
   $('#profile-streak-count').textContent=state.study_day?.streak||0;
   paintWeek();
   $('#profile-status').textContent='';
   $('#profile').showModal();
 });
 $('#close-profile').onclick=()=>$('#profile').close();
+$('#billing-manage').onclick=async()=>{const result=await request('billing/portal',{});if(result?.url)location.assign(result.url);};
 
 function displayAlias(){
   $('#profile-title').textContent=state.user.alias||'Mi perfil';

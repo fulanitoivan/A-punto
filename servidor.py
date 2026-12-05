@@ -28,6 +28,11 @@ DB = DATA / "cuentas.sqlite3"
 PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
+MESSAGE_LIMITS = {"free": 5, "normal": 20, "plus": 40}
+MONTHLY_MESSAGE_LIMITS = {"free": 60, "normal": 300, "plus": 600}
+GLOBAL_DAILY_LIMIT = 200
+GLOBAL_MONTHLY_LIMIT = 3000
+PLAN_PRICES = {"normal": 399, "plus": 799}
 attempts = defaultdict(deque)
 lock = threading.Lock()
 
@@ -45,7 +50,8 @@ def initialize():
         db.executescript("""
         CREATE TABLE IF NOT EXISTS users(
             id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt BLOB NOT NULL,
-            verifier BLOB NOT NULL, avatar TEXT NOT NULL DEFAULT '📚');
+            verifier BLOB NOT NULL, avatar TEXT NOT NULL DEFAULT '📚', plan TEXT NOT NULL DEFAULT 'free',
+            stripe_customer TEXT, stripe_subscription TEXT);
         CREATE TABLE IF NOT EXISTS preferences(
             owner INTEGER PRIMARY KEY REFERENCES users, alias TEXT NOT NULL,
             week_start INTEGER NOT NULL, kind TEXT NOT NULL, study_time TEXT NOT NULL);
@@ -62,7 +68,23 @@ def initialize():
             task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS study_days(
             owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, PRIMARY KEY(owner,day));
+        CREATE TABLE IF NOT EXISTS chat_usage(
+            owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(owner,day));
+        CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, received INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS chat_monthly_usage(
+            owner INTEGER NOT NULL REFERENCES users, month TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(owner,month));
+        CREATE TABLE IF NOT EXISTS service_daily_usage(day TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS service_monthly_usage(month TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0);
         """)
+        user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+        if "plan" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'")
+        if "stripe_customer" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN stripe_customer TEXT")
+        if "stripe_subscription" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN stripe_subscription TEXT")
         columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
         if "image_data" not in columns:
             db.execute("ALTER TABLE messages ADD COLUMN image_data BLOB")
@@ -95,6 +117,31 @@ def digest(token):
 
 def database():
     return connect()
+
+
+def stripe_key():
+    key=os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    return key if key.startswith("sk_test_") else ""
+
+
+def stripe_call(path, values=None, method="POST"):
+    key=stripe_key()
+    if not key:
+        raise Problem(503,"Los pagos de prueba de Stripe todavía no están configurados.")
+    url="https://api.stripe.com/v1/"+path.lstrip("/")
+    body=urlencode(values or {}).encode() if method!="GET" else None
+    request=Request(url,data=body,headers={"Authorization":"Basic "+base64.b64encode((key+":").encode()).decode(),
+                                             "Content-Type":"application/x-www-form-urlencoded"},method=method)
+    try:
+        with urlopen(request,timeout=20) as response:
+            return json.loads(response.read(1_000_000))
+    except HTTPError as error:
+        try: detail=json.loads(error.read(4096)).get("error",{}).get("message","")
+        except (ValueError,AttributeError): detail=""
+        print(f"Stripe API HTTP {error.code}: {detail[:300]}",flush=True)
+        raise Problem(502,"Stripe no pudo completar la operación de prueba. Revisa la configuración del servicio.")
+    except (URLError,TimeoutError,OSError):
+        raise Problem(503,"No se pudo conectar con Stripe. Inténtalo otra vez.")
 
 
 def lesson_answer(user, task, question, history, attachment=None):
@@ -199,7 +246,8 @@ class Handler(BaseHTTPRequestHandler):
         return jar["apunto_session"].value if "apunto_session" in jar else ""
 
     def user(self, db):
-        user = db.execute("""SELECT u.id,u.email,u.avatar,COALESCE(p.alias,'') AS alias,
+        user = db.execute("""SELECT u.id,u.email,u.avatar,u.plan,u.stripe_customer,u.stripe_subscription,
+                             COALESCE(p.alias,'') AS alias,
                              COALESCE(p.week_start,1) AS week_start,COALESCE(p.kind,'Deberes') AS kind,
                              COALESCE(p.study_time,'16:00') AS study_time
                              FROM sessions s JOIN users u ON u.id=s.owner LEFT JOIN preferences p ON p.owner=u.id
@@ -210,6 +258,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/api/billing/config":
+            key=stripe_key()
+            ready=bool(key and os.environ.get("STRIPE_WEBHOOK_SECRET") and os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").startswith("https://"))
+            output={"test_mode":True,"normal_enabled":bool(ready and os.environ.get("STRIPE_PRICE_NORMAL")),
+                    "plus_enabled":bool(ready and os.environ.get("STRIPE_PRICE_PLUS")),"authenticated":False}
+            try:
+                with closing(connect()) as db:
+                    user=self.user(db)
+                    output.update({"authenticated":True,"user_id":user["id"],"plan":user["plan"]})
+            except Problem: pass
+            return self.result(200,output)
+        if path == "/api/stripe/webhook":
+            return self.send_error(405)
         if path in ("/api/state","/calendario.html","/registro.html"):
             with closing(connect()) as db:
                 try:
@@ -231,7 +292,15 @@ class Handler(BaseHTTPRequestHandler):
                             file_text = m["image_data"].decode("utf-8",errors="replace") if m["image_data"] and (m["image_mime"] or "").startswith("text/") else None
                             saved_name=m["file_name"] or ("Imagen adjunta" if (m["image_mime"] or "").startswith("image/") else "Documento PDF" if m["image_mime"]=="application/pdf" else "Documento adjunto" if m["image_mime"] else None)
                             tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"],saved_name,file_text],["assistant",m["answer"],None,None,None,None]])
-                        return self.result(200, {"user":dict(user),"tasks":list(tasks.values())})
+                        today=date.today().isoformat()
+                        usage=db.execute("SELECT used FROM chat_usage WHERE owner=? AND day=?",(user["id"],today)).fetchone()
+                        user_data=dict(user)
+                        user_data["messages_used"]=usage["used"] if usage else 0
+                        user_data["messages_limit"]=MESSAGE_LIMITS.get(user["plan"],5)
+                        month_used=db.execute("SELECT used FROM chat_monthly_usage WHERE owner=? AND month=?",(user["id"],date.today().strftime("%Y-%m"))).fetchone()
+                        user_data["messages_month_used"]=month_used["used"] if month_used else 0
+                        user_data["messages_month_limit"]=MONTHLY_MESSAGE_LIMITS.get(user["plan"],60)
+                        return self.result(200, {"user":user_data,"tasks":list(tasks.values())})
         name = path.lstrip("/") or "index.html"
         if name in ("calendario.html","registro.html") and path != "/"+name:
             return self.redirect("/"+name)
@@ -251,6 +320,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if urlsplit(self.path).path == "/api/stripe/webhook":
+            return self.stripe_webhook()
         try:
             if self.headers.get("X-A-Punto") != "1" or self.headers.get_content_type() != "application/json":
                 raise Problem(403, "Solicitud no permitida.")
@@ -270,6 +341,66 @@ class Handler(BaseHTTPRequestHandler):
             self.result(400, {"error":"Revisa los datos enviados."})
         except sqlite3.Error:
             self.result(503, {"error":"No se pudo guardar el cambio. Inténtalo otra vez."})
+
+    def stripe_webhook(self):
+        secret=os.environ.get("STRIPE_WEBHOOK_SECRET","").strip()
+        if not secret:
+            return self.result(503,{"error":"El webhook de Stripe no está configurado."})
+        try:
+            length=int(self.headers.get("Content-Length","0"))
+            if not 0<length<=1_000_000:
+                return self.result(400,{"error":"Solicitud no válida."})
+            payload=self.rfile.read(length)
+            signature=self.headers.get("Stripe-Signature","")
+            pieces={}
+            for item in signature.split(","):
+                key,sep,value=item.partition("=")
+                if sep:pieces.setdefault(key,[]).append(value)
+            timestamp=int(pieces.get("t",["0"])[0])
+            if abs(time.time()-timestamp)>300:
+                return self.result(400,{"error":"Firma caducada."})
+            signed=str(timestamp).encode()+b"."+payload
+            expected=hmac.new(secret.encode(),signed,hashlib.sha256).hexdigest()
+            if not any(hmac.compare_digest(expected,value) for value in pieces.get("v1",[])):
+                return self.result(400,{"error":"Firma no válida."})
+            event=json.loads(payload)
+            with closing(connect()) as db,db:
+                event_id=event.get("id")
+                if not isinstance(event_id,str):
+                    return self.result(400,{"error":"Evento no válido."})
+                inserted=db.execute("INSERT OR IGNORE INTO stripe_events(id,received) VALUES(?,?)",(event_id,int(time.time()))).rowcount
+                if inserted:
+                    obj=event.get("data",{}).get("object",{})
+                    kind=event.get("type","")
+                    if kind=="checkout.session.completed" and obj.get("mode")=="subscription":
+                        try: uid=int(obj.get("client_reference_id") or obj.get("metadata",{}).get("user_id"))
+                        except (TypeError,ValueError): uid=None
+                        plan=obj.get("metadata",{}).get("plan")
+                        if uid and plan in ("normal","plus") and obj.get("subscription"):
+                            db.execute("UPDATE users SET plan=?,stripe_customer=?,stripe_subscription=? WHERE id=?",
+                                       (plan,obj.get("customer"),obj.get("subscription"),uid))
+                    elif kind in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
+                        metadata=obj.get("metadata",{})
+                        try: uid=int(metadata.get("user_id"))
+                        except (TypeError,ValueError): uid=None
+                        if uid is None and obj.get("id"):
+                            row=db.execute("SELECT id FROM users WHERE stripe_subscription=?",(obj["id"],)).fetchone()
+                            uid=row["id"] if row else None
+                        plan=metadata.get("plan")
+                        active=kind!="customer.subscription.deleted" and obj.get("status") in ("active","trialing")
+                        chosen=plan if active and plan in ("normal","plus") else "free"
+                        if uid:
+                            if kind=="customer.subscription.deleted":
+                                db.execute("UPDATE users SET plan='free',stripe_customer=COALESCE(?,stripe_customer),stripe_subscription=NULL WHERE id=? AND stripe_subscription=?",
+                                           (obj.get("customer"),uid,obj.get("id")))
+                            else:
+                                db.execute("UPDATE users SET plan=?,stripe_customer=COALESCE(?,stripe_customer),stripe_subscription=? WHERE id=? AND (stripe_subscription=? OR stripe_subscription IS NULL OR plan='free')",
+                                           (chosen,obj.get("customer"),obj.get("id") if active else None,uid,obj.get("id")))
+            return self.result(200,{"received":True})
+        except (ValueError,TypeError,json.JSONDecodeError):
+            return self.result(400,{"error":"Evento no válido."})
+        except sqlite3.Error:
+            return self.result(503,{"error":"No se pudo guardar el evento."})
 
     def mutate(self, db, path, data):
         if path in ("/api/register","/api/login"):
@@ -306,6 +437,37 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/billing/checkout":
+            plan=data.get("plan")
+            if plan not in PLAN_PRICES:
+                raise Problem(400,"Elige un plan válido.")
+            if current_user["plan"] in ("normal","plus"):
+                raise Problem(409,"Ya tienes una suscripción activa. Usa el portal para cambiarla.")
+            price_id=os.environ.get("STRIPE_PRICE_"+plan.upper(),"").strip()
+            if not price_id or not stripe_key():
+                raise Problem(503,"La contratación de prueba todavía no está configurada.")
+            price=stripe_call("prices/"+price_id,method="GET")
+            if not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
+                raise Problem(503,"El precio de prueba de Stripe no coincide con la propuesta mensual en euros.")
+            base=os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").rstrip("/")
+            if not base.startswith("https://"):
+                raise Problem(503,"Configura APP_BASE_URL con una dirección HTTPS antes de activar pagos.")
+            fields={"mode":"subscription","line_items[0][price]":price_id,"line_items[0][quantity]":"1",
+                    "client_reference_id":str(uid),"metadata[user_id]":str(uid),"metadata[plan]":plan,
+                    "subscription_data[metadata][user_id]":str(uid),"subscription_data[metadata][plan]":plan,
+                    "success_url":base+"/calendario.html?checkout=ok","cancel_url":base+"/planes.html?checkout=cancelado"}
+            if current_user["stripe_customer"]:fields["customer"]=current_user["stripe_customer"]
+            else:fields["customer_email"]=current_user["email"]
+            session=stripe_call("checkout/sessions",fields)
+            if not session.get("url"):
+                raise Problem(502,"Stripe no devolvió el enlace de pago de prueba.")
+            return {"url":session["url"]},None
+        if path == "/api/billing/portal":
+            if not current_user["stripe_customer"]:
+                raise Problem(404,"Todavía no hay una suscripción de Stripe para esta cuenta.")
+            base=os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").rstrip("/")
+            portal=stripe_call("billing_portal/sessions",{"customer":current_user["stripe_customer"],"return_url":base+"/planes.html"})
+            return {"url":portal["url"]},None
         if path == "/api/study-day":
             day_value=field(data,"day",10)
             try:
@@ -404,7 +566,39 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(404,"No se encontró la tarea.")
             if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
                 raise Problem(409,"Esta tarea ya está preparando una respuesta.")
+            usage_day=date.today().isoformat()
+            usage_month=date.today().strftime("%Y-%m")
             stored_question=question or f"Ayúdame con el archivo adjunto: {file_name}."
+            message_limit=MESSAGE_LIMITS.get(current_user["plan"],MESSAGE_LIMITS["free"])
+            monthly_limit=MONTHLY_MESSAGE_LIMITS.get(current_user["plan"],MONTHLY_MESSAGE_LIMITS["free"])
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
+                db.rollback()
+                raise Problem(409,"Esta tarea ya está preparando una respuesta.")
+            count_row=db.execute("SELECT used FROM chat_usage WHERE owner=? AND day=?",(uid,usage_day)).fetchone()
+            month_row=db.execute("SELECT used FROM chat_monthly_usage WHERE owner=? AND month=?",(uid,usage_month)).fetchone()
+            service_day_row=db.execute("SELECT used FROM service_daily_usage WHERE day=?",(usage_day,)).fetchone()
+            service_month_row=db.execute("SELECT used FROM service_monthly_usage WHERE month=?",(usage_month,)).fetchone()
+            used=count_row["used"] if count_row else 0
+            month_used=month_row["used"] if month_row else 0
+            service_day_used=service_day_row["used"] if service_day_row else 0
+            service_month_used=service_month_row["used"] if service_month_row else 0
+            if used>=message_limit:
+                db.rollback()
+                raise Problem(429,f"Has alcanzado el límite de {message_limit} mensajes de hoy. Se renueva mañana.")
+            if month_used>=monthly_limit:
+                db.rollback()
+                raise Problem(429,f"Has alcanzado el límite mensual de {monthly_limit} mensajes. Se renueva el mes que viene.")
+            if service_day_used>=GLOBAL_DAILY_LIMIT:
+                db.rollback()
+                raise Problem(429,"A Punto ha alcanzado su límite diario de uso. Vuelve a intentarlo mañana.")
+            if service_month_used>=GLOBAL_MONTHLY_LIMIT:
+                db.rollback()
+                raise Problem(429,"A Punto ha alcanzado su límite mensual de uso. Se renovará el mes que viene.")
+            db.execute("INSERT INTO chat_usage(owner,day,used) VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1",(uid,usage_day))
+            db.execute("INSERT INTO chat_monthly_usage(owner,month,used) VALUES(?,?,1) ON CONFLICT(owner,month) DO UPDATE SET used=used+1",(uid,usage_month))
+            db.execute("INSERT INTO service_daily_usage(day,used) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET used=used+1",(usage_day,))
+            db.execute("INSERT INTO service_monthly_usage(month,used) VALUES(?,1) ON CONFLICT(month) DO UPDATE SET used=used+1",(usage_month,))
             db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,stored_question))
             db.commit()
             history=[]
@@ -425,13 +619,17 @@ class Handler(BaseHTTPRequestHandler):
                            (tid,stored_question,answer,attachment["bytes"] if attachment else None,
                             attachment["mime"] if attachment else None,attachment["name"] if attachment else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
-                return {"question":stored_question,"answer":answer,
+                return {"question":stored_question,"answer":answer,"usage":{"used":used+1,"limit":message_limit,"month_used":month_used+1,"month_limit":monthly_limit},
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
                         "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
                         "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
             except Problem as error:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
+                db.execute("UPDATE chat_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?",(uid,usage_day))
+                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-1) WHERE owner=? AND month=?",(uid,usage_month))
+                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-1) WHERE day=?",(usage_day,))
+                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-1) WHERE month=?",(usage_month,))
                 db.commit()
                 return {"error":error.message,"question":stored_question,"answer":None,
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
@@ -440,6 +638,10 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
+                db.execute("UPDATE chat_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?",(uid,usage_day))
+                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-1) WHERE owner=? AND month=?",(uid,usage_month))
+                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-1) WHERE day=?",(usage_day,))
+                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-1) WHERE month=?",(usage_month,))
                 db.commit()
                 return {"error":"No se pudo completar la respuesta. Inténtalo otra vez.","question":stored_question,"answer":None,
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
