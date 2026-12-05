@@ -29,8 +29,8 @@ DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.s
 PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
-MESSAGE_LIMITS = {"free": 5, "normal": 20, "plus": 40}
-MONTHLY_MESSAGE_LIMITS = {"free": 60, "normal": 300, "plus": 600}
+MESSAGE_LIMITS = {"free": 6, "normal": 24, "plus": 48}
+MONTHLY_MESSAGE_LIMITS = {"free": 72, "normal": 360, "plus": 720}
 GLOBAL_DAILY_LIMIT = 200
 GLOBAL_MONTHLY_LIMIT = 3000
 PLAN_PRICES = {"normal": 399, "plus": 799}
@@ -313,10 +313,10 @@ class Handler(BaseHTTPRequestHandler):
                         usage=db.execute("SELECT used FROM chat_usage WHERE owner=? AND day=?",(user["id"],today)).fetchone()
                         user_data=dict(user)
                         user_data["messages_used"]=usage["used"] if usage else 0
-                        user_data["messages_limit"]=MESSAGE_LIMITS.get(user["plan"],5)
+                        user_data["messages_limit"]=MESSAGE_LIMITS.get(user["plan"],MESSAGE_LIMITS["free"])
                         month_used=db.execute("SELECT used FROM chat_monthly_usage WHERE owner=? AND month=?",(user["id"],date.today().strftime("%Y-%m"))).fetchone()
                         user_data["messages_month_used"]=month_used["used"] if month_used else 0
-                        user_data["messages_month_limit"]=MONTHLY_MESSAGE_LIMITS.get(user["plan"],60)
+                        user_data["messages_month_limit"]=MONTHLY_MESSAGE_LIMITS.get(user["plan"],MONTHLY_MESSAGE_LIMITS["free"])
                         return self.result(200, {"user":user_data,"tasks":list(tasks.values())})
         name = path.lstrip("/") or "index.html"
         if name in ("calendario.html","registro.html") and path != "/"+name:
