@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <meta name="description" content="Compara los planes propuestos de A Punto. El plan gratuito está disponible; los planes de pago aún no tienen cobros activos.">
+  <title>Planes · A Punto</title>
+  <link rel="icon" href="assets/punto.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="planes.css">
+  <script type="module" src="planes.js"></script>
+</head>
+<body class="plans-page">
+<header class="appheader plans-header"><div class="app-width"><a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a><nav aria-label="Navegación"><a href="index.html#como">Cómo funciona</a><a href="index.html#funciones">Funciones</a><a class="back" href="calendario.html">Mi calendario</a></nav></div></header>
+<main class="app-width plans-main">
+  <section class="plans-intro">
+    <p class="kicker"><span class="dot"></span>Planes claros, sin sorpresas</p>
+    <h1>Encuentra tu<br><span>ritmo.</span></h1>
+    <p class="plans-lead">Empieza gratis y organiza el estudio a tu manera. Los planes de pago son una propuesta: aún no se pueden contratar.</p>
+    <div class="plans-note"><span aria-hidden="true">✳</span><p><strong>Sin cobros activos.</strong> El plan gratuito funciona hoy. Normal y Plus están en preparación; los precios y funciones de pago son orientativos.</p></div>
+  </section>
+  <section class="plans-grid" id="planes" aria-label="Comparativa de planes">
+    <article class="plan-card">
+      <div class="plan-top"><span class="plan-mark mark-free" aria-hidden="true">✿</span><p class="plan-eyebrow">Para empezar</p><h2>Gratuito</h2><p class="plan-description">Todo lo esencial para poner tu semana en orden.</p><div class="plan-price"><strong>0 €</strong><span>para siempre</span></div></div>
+      <a class="plan-cta plan-cta-light" href="registro.html">Crear cuenta gratis <span aria-hidden="true">↗</span></a>
+      <div class="plan-divider"></div><h3>Incluye desde hoy</h3>
+      <ul><li>Calendario y tareas sin límite de tiempo</li><li>Chat de estudio vinculado a cada tarea</li><li>Adjuntos: imágenes, PDF y texto</li><li>Racha y progreso personal</li></ul>
+      <p class="plan-status"><span></span>Disponible ahora</p>
+    </article>
+    <article class="plan-card plan-card-featured">
+      <div class="plan-ribbon">El siguiente paso</div>
+      <div class="plan-top"><span class="plan-mark mark-normal" aria-hidden="true">✳</span><p class="plan-eyebrow">Para estudiar con más estructura</p><h2>Normal</h2><p class="plan-description">Más guía para preparar semanas exigentes.</p><div class="plan-price"><strong>3,99 €</strong><span>/ mes · precio propuesto</span></div></div>
+      <button class="plan-cta plan-cta-dark" data-coming="Normal">Ver propuesta <span aria-hidden="true">↗</span></button>
+      <div class="plan-divider"></div><h3>En preparación</h3>
+      <ul><li>Todo lo del plan Gratuito</li><li>Planes de estudio semanales con IA</li><li>Resúmenes y tarjetas desde tus apuntes</li><li>Más opciones para practicar por tema</li></ul>
+      <p class="plan-status plan-status-soon"><span></span>Aún no disponible</p>
+    </article>
+    <article class="plan-card">
+      <div class="plan-top"><span class="plan-mark mark-plus" aria-hidden="true">✦</span><p class="plan-eyebrow">Para ir un paso más allá</p><h2>Plus</h2><p class="plan-description">Herramientas avanzadas para tus objetivos.</p><div class="plan-price"><strong>7,99 €</strong><span>/ mes · precio propuesto</span></div></div>
+      <button class="plan-cta plan-cta-light" data-coming="Plus">Ver propuesta <span aria-hidden="true">↗</span></button>
+      <div class="plan-divider"></div><h3>En preparación</h3>
+      <ul><li>Todo lo del plan Normal</li><li>Simulacros de examen personalizados</li><li>Desglose automático de proyectos</li><li>Informes de progreso por asignatura</li></ul>
+      <p class="plan-status plan-status-soon"><span></span>Aún no disponible</p>
+    </article>
+  </section>
+  <section class="plans-faq"><div><p class="kicker"><span class="dot"></span>Una decisión fácil</p><h2>¿Tengo que pagar para probar A Punto?</h2></div><p>No. Puedes crear una cuenta gratuita y usar las funciones que ya están disponibles. No pedimos datos de pago y los botones de los planes de pago solo muestran su propuesta.</p></section>
+</main>
+<footer class="wrap plans-footer"><a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a><span>Tu semana, a tu ritmo.</span><a href="index.html">Volver a la portada</a></footer>
+<dialog id="coming-dialog" class="coming-dialog" aria-labelledby="coming-title"><div class="coming-symbol" aria-hidden="true">✳</div><button id="close-coming" aria-label="Cerrar">×</button><p class="kicker"><span class="dot"></span>En preparación</p><h2 id="coming-title">Normal</h2><p id="coming-copy">Este plan todavía no se puede contratar. No se realizará ningún cobro.</p><a class="plan-cta plan-cta-dark" href="registro.html">Empezar gratis <span aria-hidden="true">↗</span></a></dialog>
+</body>
+</html>

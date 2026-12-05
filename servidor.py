@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / "cuentas.sqlite3"
 PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
-          "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js"}
+          "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 attempts = defaultdict(deque)
 lock = threading.Lock()
