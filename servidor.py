@@ -131,6 +131,11 @@ def stripe_ready():
                 and base.hostname and not base.username and not base.query and not base.fragment)
 
 
+def stripe_price_id(plan):
+    value = os.environ.get("STRIPE_PRICE_" + plan.upper(), "").strip()
+    return value if re.fullmatch(r"price_[A-Za-z0-9]+", value) else ""
+
+
 def stripe_call(path, values=None, method="POST"):
     key=stripe_key()
     if not key:
@@ -267,8 +272,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/billing/config":
             ready=stripe_ready()
-            output={"normal_enabled":bool(ready and os.environ.get("STRIPE_PRICE_NORMAL")),
-                    "plus_enabled":bool(ready and os.environ.get("STRIPE_PRICE_PLUS")),"authenticated":False}
+            output = {"authenticated": False}
+            for plan in PLAN_PRICES:
+                valid_price = bool(stripe_price_id(plan))
+                output[f"{plan}_enabled"] = ready and valid_price
+                output[f"{plan}_price_configured"] = valid_price
             try:
                 with closing(connect()) as db:
                     user=self.user(db)
@@ -448,9 +456,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400,"Elige un plan válido.")
             if current_user["plan"] in ("normal","plus"):
                 raise Problem(409,"Ya tienes una suscripción activa. Usa el portal para cambiarla.")
-            price_id=os.environ.get("STRIPE_PRICE_"+plan.upper(),"").strip()
-            if not re.fullmatch(r"price_[A-Za-z0-9]+", price_id) or not stripe_ready():
-                raise Problem(503,"La contratación todavía no está configurada.")
+            price_id = stripe_price_id(plan)
+            if not price_id:
+                raise Problem(503, f"Revisa STRIPE_PRICE_{plan.upper()} en Render. Debe contener un ID de precio que empiece por price_.")
+            if not stripe_ready():
+                raise Problem(503,"La conexión con Stripe no está configurada por completo.")
             price=stripe_call("prices/"+price_id,method="GET")
             if price.get("livemode") is not True or not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
                 raise Problem(503,"El precio de Stripe no coincide con la propuesta mensual en euros.")
