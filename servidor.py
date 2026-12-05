@@ -247,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-A-Punto") != "1" or self.headers.get_content_type() != "application/json":
                 raise Problem(403, "Solicitud no permitida.")
             length = int(self.headers.get("Content-Length","0"))
-            limit = 6_000_000 if urlsplit(self.path).path == "/api/ask" else 16384
+            limit = 30_000_000 if urlsplit(self.path).path == "/api/ask" else 16384
             if not 0 < length <= limit:
                 raise Problem(400, "Solicitud no válida.")
             data = json.loads(self.rfile.read(length))
@@ -347,16 +347,17 @@ class Handler(BaseHTTPRequestHandler):
             attachment=None
             if file_b64 is not None:
                 allowed={"image/jpeg","image/png","image/webp","application/pdf","text/plain","text/markdown","text/csv"}
-                if file_mime not in allowed or not isinstance(file_b64,str) or len(file_b64)>6_000_000:
-                    raise Problem(400,"Adjunta una imagen, PDF o archivo de texto de hasta 4 MB.")
+                if file_mime not in allowed or not isinstance(file_b64,str) or len(file_b64)>28_000_000:
+                    raise Problem(400,"Adjunta una imagen, PDF o documento de hasta 20 MB.")
                 if not isinstance(file_name,str) or len(file_name)>180:
                     raise Problem(400,"El nombre del archivo no es válido.")
                 try:
                     file_bytes=base64.b64decode(file_b64,validate=True)
                 except (ValueError,binascii.Error):
                     raise Problem(400,"No se pudo leer el archivo. Vuelve a seleccionarlo.")
-                if not file_bytes or len(file_bytes)>4_000_000:
-                    raise Problem(400,"El archivo debe ocupar menos de 4 MB.")
+                max_bytes=20_000_000 if not file_mime.startswith("image/") else 20_000_000
+                if not file_bytes or len(file_bytes)>max_bytes:
+                    raise Problem(400,"El archivo debe ocupar menos de 20 MB.")
                 attachment={"mime":file_mime,"name":file_name,"data":file_b64}
                 if file_mime.startswith("text/"):
                     try:

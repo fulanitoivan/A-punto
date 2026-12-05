@@ -191,7 +191,8 @@ function clearFile(){if(selectedFile?.preview)URL.revokeObjectURL(selectedFile.p
 fileInput.onchange=async()=>{
   const file=fileInput.files?.[0];if(!file)return;
   if(!ACCEPTED.has(file.type)&&!(/\.(pdf|txt|md|csv)$/i.test(file.name))){showError('Adjunta una imagen, PDF o documento de texto.');clearFile();return;}
-  if(file.size>4*1024*1024){showError('El archivo debe ocupar menos de 4 MB.');clearFile();return;}
+  if(file.size>20*1024*1024&&!file.type.startsWith('image/')){showError('Los documentos pueden ocupar hasta 20 MB.');clearFile();return;}
+  if(file.size>30*1024*1024&&file.type.startsWith('image/')){showError('La imagen original debe ocupar menos de 30 MB.');clearFile();return;}
   const mime=ACCEPTED.has(file.type)?file.type:({pdf:'application/pdf',txt:'text/plain',md:'text/markdown',csv:'text/csv'}[file.name.split('.').pop().toLowerCase()]||file.type);
   try{
     let blob=file;
