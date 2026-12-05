@@ -4,7 +4,7 @@ import base64
 import binascii
 from collections import defaultdict, deque
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import hmac
 from http import cookies
@@ -60,6 +60,8 @@ def initialize():
             image_data BLOB, image_mime TEXT, file_name TEXT);
         CREATE TABLE IF NOT EXISTS pending_questions(
             task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS study_days(
+            owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, PRIMARY KEY(owner,day));
         """)
         columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
         if "image_data" not in columns:
@@ -304,6 +306,23 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/study-day":
+            day_value=field(data,"day",10)
+            try:
+                visit_day=date.fromisoformat(day_value)
+            except ValueError:
+                raise Problem(400,"La fecha de actividad no es válida.")
+            if visit_day.isoformat()!=day_value or abs((visit_day-date.today()).days)>1:
+                raise Problem(400,"La fecha de actividad no es válida.")
+            db.execute("INSERT OR IGNORE INTO study_days(owner,day) VALUES(?,?)",(uid,day_value))
+            active_days={row[0] for row in db.execute("SELECT day FROM study_days WHERE owner=?",(uid,))}
+            streak=0
+            cursor=visit_day
+            while cursor.isoformat() in active_days:
+                streak+=1
+                cursor-=timedelta(days=1)
+            week=[(visit_day-timedelta(days=offset)).isoformat() for offset in range(6,-1,-1)]
+            return {"day":day_value,"streak":streak,"week":[{"day":value,"active":value in active_days} for value in week]},None
         if path == "/api/logout":
             db.execute("DELETE FROM sessions WHERE digest=?",(digest(self.token()),))
             return {}, ""

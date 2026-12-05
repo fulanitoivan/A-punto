@@ -25,9 +25,27 @@ async function request(path,data){
 const state=await request('state');
 if(!state)throw new Error('Cuenta no disponible');
 const tasks=state.tasks;
+state.study_day=await request('study-day',{day:key(new Date())});
 $('#profile-email').textContent=state.user.email;
 $('#logout').onclick=async()=>{if(await request('logout',{}))location.replace('registro.html?modo=entrar');};
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+function paintStreak(){
+  const count=state.study_day?.streak||0;
+  $('#streak-count').textContent=count;
+  $('#streak-copy').textContent=count===1?'día seguido':'días seguidos';
+  $('#streak-badge').setAttribute('aria-label',`Racha: ${count} ${count===1?'día':'días'} seguidos`);
+}
+function paintWeek(){
+  const active=new Set((state.study_day?.week||[]).filter(day=>day.active).map(day=>day.day));
+  const host=$('#streak-week');host.replaceChildren();
+  const today=new Date();
+  for(let offset=6;offset>=0;offset--){
+    const day=new Date(today.getFullYear(),today.getMonth(),today.getDate()-offset,12);
+    const dayKey=key(day),cell=node('span',day.toLocaleDateString('es-ES',{weekday:'narrow'}),'streak-day');
+    cell.classList.toggle('active',active.has(dayKey));cell.setAttribute('aria-label',day.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+(active.has(dayKey)?', actividad registrada':''));
+    host.append(cell);
+  }
+}
 function updateProgress(){
   const upcoming=tasks.filter(t=>!t.done && t.date>=key(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
   const next=$('#next-up');
@@ -42,6 +60,7 @@ function updateProgress(){
   $('#counter').textContent=done+' de '+visible.length+' completadas';
   $('#progress').max=visible.length||1;
   $('#progress').value=done;
+  paintStreak();
 }
 function renderTask(card,t){
   const check=node('input');check.type='checkbox';check.checked=t.done;
@@ -280,6 +299,8 @@ document.querySelectorAll('[data-profile]').forEach(button=>button.onclick=()=>{
   for(const name of ['alias','week_start','kind','study_time'])$('#preferences').elements[name].value=state.user[name];
   $('#profile-count').textContent=tasks.length;
   $('#profile-done').textContent=tasks.filter(t=>t.done).length;
+  $('#profile-streak-count').textContent=state.study_day?.streak||0;
+  paintWeek();
   $('#profile-status').textContent='';
   $('#profile').showModal();
 });
