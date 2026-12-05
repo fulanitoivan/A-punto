@@ -23,8 +23,9 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
+STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
-DB = DATA / "cuentas.sqlite3"
+DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
 PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
@@ -121,7 +122,8 @@ def database():
 
 def stripe_key():
     key=os.environ.get("STRIPE_SECRET_KEY", "").strip()
-    return key if key.startswith(("rk_live_", "sk_live_")) else ""
+    prefixes = ("rk_test_", "sk_test_") if STRIPE_TEST_MODE else ("rk_live_", "sk_live_")
+    return key if key.startswith(prefixes) else ""
 
 
 def stripe_ready():
@@ -272,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/billing/config":
             ready=stripe_ready()
-            output = {"authenticated": False}
+            output = {"authenticated": False, "test_mode": STRIPE_TEST_MODE}
             for plan in PLAN_PRICES:
                 valid_price = bool(stripe_price_id(plan))
                 output[f"{plan}_enabled"] = ready and valid_price
@@ -378,8 +380,8 @@ class Handler(BaseHTTPRequestHandler):
             if not any(hmac.compare_digest(expected,value) for value in pieces.get("v1",[])):
                 return self.result(400,{"error":"Firma no válida."})
             event=json.loads(payload)
-            if not isinstance(event, dict) or event.get("livemode") is not True:
-                return self.result(400,{"error":"Se requiere un evento de producción."})
+            if not isinstance(event, dict) or event.get("livemode") is not (not STRIPE_TEST_MODE):
+                return self.result(400,{"error":"El evento pertenece a otro entorno de Stripe."})
             with closing(connect()) as db,db:
                 event_id=event.get("id")
                 if not isinstance(event_id,str):
@@ -462,7 +464,7 @@ class Handler(BaseHTTPRequestHandler):
             if not stripe_ready():
                 raise Problem(503,"La conexión con Stripe no está configurada por completo.")
             price=stripe_call("prices/"+price_id,method="GET")
-            if price.get("livemode") is not True or not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
+            if price.get("livemode") is not (not STRIPE_TEST_MODE) or not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
                 raise Problem(503,"El precio de Stripe no coincide con la propuesta mensual en euros.")
             base=os.environ["APP_BASE_URL"].strip().rstrip("/")
             if not base.startswith("https://"):

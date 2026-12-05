@@ -5,6 +5,10 @@ try{
   const response=await fetch('/api/billing/config');
   if(response.ok)billing=await response.json();
 }catch{}
+const checkoutLabel = billing.test_mode ? 'Simular suscripción en Stripe' : 'Suscribirme con Stripe';
+if (billing.test_mode) {
+  document.querySelector('.plans-note p').textContent = 'Entorno de prueba. Las suscripciones son simuladas y no cobran dinero.';
+}
 for(const button of document.querySelectorAll('[data-coming]')){
   const plan=button.dataset.coming.toLowerCase();
   const enabled=billing[`${plan}_enabled`];
@@ -15,7 +19,7 @@ for(const button of document.querySelectorAll('[data-coming]')){
     if(availability)availability.textContent='Plan activo · gestionar en Stripe';
   }else if(enabled){
     button.querySelector('span').textContent='↗';
-    button.firstChild.textContent='Suscribirme con Stripe ';
+    button.firstChild.textContent=checkoutLabel+' ';
     if(availability)availability.textContent='Suscripción mensual';
   }
   if(enabled && billing.authenticated && selectedPlan===plan){
@@ -52,7 +56,7 @@ for(const button of document.querySelectorAll('[data-coming]')){
     }catch(error){
       document.querySelector('#coming-copy').textContent=error.message;
       action.textContent='Seguir con Gratuito ↗';action.href='registro.html';dialog.showModal();
-    }finally{button.disabled=false;button.textContent=hasSubscription?'Gestionar suscripción ↗':`Suscribirme con Stripe ↗`;}
+    }finally{button.disabled=false;button.textContent=hasSubscription?'Gestionar suscripción ↗':checkoutLabel+' ↗';}
   });
 }
 document.querySelector('#close-coming').addEventListener('click',()=>dialog.close());

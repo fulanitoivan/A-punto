@@ -17,3 +17,9 @@ En **Render → A-punto → Environment** configura:
 Guarda los secretos únicamente en Render. Configura el portal de clientes en Stripe para permitir gestionar la suscripción. Los botones de contratación se habilitan cuando Render carga la configuración. Las cuotas se actualizan cuando llega un evento firmado de la suscripción.
 
 Si la base de datos conserva clientes o suscripciones de Stripe de pruebas, identifica y desvincula esos registros antes de activar la integración. Sus identificadores no son válidos en producción.
+
+## Simular una suscripción
+
+Crea un servicio separado en Render con el mismo código y configura `STRIPE_MODE=test` **solo en ese servicio**. Usa la URL del servicio de pruebas en `APP_BASE_URL` y en el destino de eventos. En el Sandbox de Stripe crea los mismos precios mensuales, registra los mismos tres eventos y usa exclusivamente la clave, los precios y el secreto de firma del Sandbox en las variables de ese servicio.
+
+Las cuentas de prueba se guardan en una base de datos distinta. Crea una cuenta nueva de A Punto en el servicio de pruebas, abre Planes y pulsa «Simular suscripción en Stripe». En Checkout usa una tarjeta de prueba de Stripe. Al volver, comprueba el plan y sus cuotas en el perfil.
