@@ -126,8 +126,9 @@ function renderChat() {
     }
     author.append(document.createTextNode(role==='user'?(state.user.alias||'Tú'):'A Punto'));
     line.append(author);
-    if(image){const photo=node('img',undefined,'chat-photo');photo.src=`data:${mime};base64,${image}`;photo.alt='Imagen adjunta al mensaje';line.append(photo);}
-    if(fileName){const badge=node('div',undefined,'file-badge');badge.append(node('span',fileName));line.append(badge);}
+    if(image&&mime?.startsWith('image/')){const photo=node('img',undefined,'chat-photo');photo.src=`data:${mime};base64,${image}`;photo.alt='Imagen adjunta al mensaje';line.append(photo);}
+    const shownFileName=fileName||(mime==='application/pdf'?'Documento PDF':mime?.startsWith('image/')?'Imagen adjunta':mime?.startsWith('text/')?'Documento de texto':null);
+    if(shownFileName&&(!mime?.startsWith('image/')||!image)){const badge=node('div',undefined,'file-badge');badge.append(node('span',(mime==='application/pdf'?'📄 ':mime?.startsWith('text/')?'📝 ':mime?.startsWith('image/')?'🖼️ ':'📎 ')+shownFileName));line.append(badge);}
     if(fileText){const excerpt=fileText.length>1200?fileText.slice(0,1200)+'…':fileText;line.append(node('pre',excerpt,'file-excerpt'));}
     if(message)line.append(node('p',message,'bubble '+role));
     messages.append(line);
@@ -218,7 +219,7 @@ function makeChatLine(role,text,file){
   else{const icon=node('span',avatar,'user-avatar');icon.setAttribute('aria-hidden','true');author.append(icon,document.createTextNode(state.user.alias||'Tú'));}
   line.append(author);
   if(file?.preview){const image=node('img',undefined,'chat-photo');image.src=file.preview;image.alt='Imagen adjunta al mensaje';line.append(image);}
-  if(file?.name){const badge=node('div',undefined,'file-badge');badge.append(node('span',file.name));line.append(badge);}
+  if(file?.name&& !file?.preview){const badge=node('div',undefined,'file-badge');badge.append(node('span',(file.mime==='application/pdf'?'📄 ':file.mime?.startsWith('text/')?'📝 ':'📎 ')+file.name));line.append(badge);}
   if(file?.text){line.append(node('pre',file.text.slice(0,1200)+(file.text.length>1200?'…':''),'file-excerpt'));}
   if(text)line.append(node('p',text,'bubble '+role));
   return line;
@@ -227,26 +228,29 @@ async function send(message,file=selectedFile){
   const task=tasks.find(t=>t.id===activeId),question=message.trim();
   if(!task||(!question&&!file))return false;
   const taskId=task.id,scroll=$('.study-scroll'),button=$('#sendform button'),field=$('#message');
+  const fileCopy=file?{...file}:null;
+  const userEntry=['user',question||`Adjunto: ${fileCopy.name}`,fileCopy?.data||null,fileCopy?.mime||null,fileCopy?.name||null,fileCopy?.text||null];
+  // Añade y pinta el mensaje en el historial antes de esperar la respuesta del servidor.
+  task.history.push(userEntry);if(activeId===taskId)renderChat();
   button.disabled=true;field.disabled=true;fileInput.disabled=true;
-  const userLine=makeChatLine('user',question,file);$('#messages').append(userLine);
   const thinking=node('div',undefined,'chat-line assistant pending-answer');
   const author=node('small',undefined,'chat-author'),logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));
   thinking.append(author,node('p','Pensando…','bubble assistant'));$('#messages').append(thinking);scroll.scrollTop=scroll.scrollHeight;
   const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name});
   thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
-  if(!result)return false;
-  const fileData=result.file||file?.data||null;
-  task.history.push(['user',question||result.question,fileData,result.file_mime||file?.mime,result.file_name||file?.name,result.file_text||file?.text],
-    ...(result.error?[]:[['assistant',result.answer,null,null,null,null]]));
-  if(activeId===taskId){renderChat();if(result.error)showError(result.error);}
+  if(!result){if(activeId===taskId)renderChat();return false;}
+  if(result.error){if(activeId===taskId){renderChat();showError(result.error);}return false;}
+  task.history.push(['assistant',result.answer,null,null,null,null]);
+  if(activeId===taskId)renderChat();
   if(selectedFile===file&&file)clearFile();
   return true;
 }
-$('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent,null);};
+$('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent);};
 $('#sendform').onsubmit=async e=>{
-  e.preventDefault();const field=$('#message'),text=field.value,id=activeId,button=e.target.querySelector('button');
-  if(button.disabled)return;
-  if(await send(text)&&activeId===id&&field.value===text)field.value='';
+  e.preventDefault();const field=$('#message'),text=field.value;
+  if($('#sendform button').disabled||(!text.trim()&&!selectedFile))return;
+  field.value='';
+  await send(text);
 };
 render();
 

@@ -57,7 +57,7 @@ def initialize():
         CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
         CREATE TABLE IF NOT EXISTS messages(
             seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL,
-            image_data BLOB, image_mime TEXT);
+            image_data BLOB, image_mime TEXT, file_name TEXT);
         CREATE TABLE IF NOT EXISTS pending_questions(
             task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
         """)
@@ -66,6 +66,8 @@ def initialize():
             db.execute("ALTER TABLE messages ADD COLUMN image_data BLOB")
         if "image_mime" not in columns:
             db.execute("ALTER TABLE messages ADD COLUMN image_mime TEXT")
+        if "file_name" not in columns:
+            db.execute("ALTER TABLE messages ADD COLUMN file_name TEXT")
     os.chmod(DB, 0o600)
 
 
@@ -225,7 +227,8 @@ class Handler(BaseHTTPRequestHandler):
                                              WHERE t.owner=? ORDER BY seq""",(user["id"],)):
                             image = base64.b64encode(m["image_data"]).decode("ascii") if m["image_data"] and not (m["image_mime"] or "").startswith("text/") else None
                             file_text = m["image_data"].decode("utf-8",errors="replace") if m["image_data"] and (m["image_mime"] or "").startswith("text/") else None
-                            tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"],None,file_text],["assistant",m["answer"],None,None,None,None]])
+                            saved_name=m["file_name"] or ("Imagen adjunta" if (m["image_mime"] or "").startswith("image/") else "Documento PDF" if m["image_mime"]=="application/pdf" else "Documento adjunto" if m["image_mime"] else None)
+                            tasks[m["task"]]["history"].extend([["user",m["question"],image,m["image_mime"],saved_name,file_text],["assistant",m["answer"],None,None,None,None]])
                         return self.result(200, {"user":dict(user),"tasks":list(tasks.values())})
         name = path.lstrip("/") or "index.html"
         if name in ("calendario.html","registro.html") and path != "/"+name:
@@ -395,9 +398,9 @@ class Handler(BaseHTTPRequestHandler):
                 pending=db.execute("SELECT question FROM pending_questions WHERE task=?",(tid,)).fetchone()
                 if pending is None or pending["question"]!=stored_question:
                     raise Problem(409,"La conversación cambió. Vuelve a enviar tu pregunta.")
-                db.execute("INSERT INTO messages(task,question,answer,image_data,image_mime) VALUES(?,?,?,?,?)",
+                db.execute("INSERT INTO messages(task,question,answer,image_data,image_mime,file_name) VALUES(?,?,?,?,?,?)",
                            (tid,stored_question,answer,attachment["bytes"] if attachment else None,
-                            attachment["mime"] if attachment else None))
+                            attachment["mime"] if attachment else None,attachment["name"] if attachment else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
                 return {"question":stored_question,"answer":answer,
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
