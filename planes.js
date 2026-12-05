@@ -40,9 +40,8 @@ for(const button of document.querySelectorAll('[data-coming]')){
       dialog.showModal();return;
     }
     if(!billing.authenticated){
-      document.querySelector('#coming-copy').textContent='Inicia sesión en A Punto. Al volver, podrás continuar a Stripe para contratar el plan mensual.';
-      action.textContent='Iniciar sesión ↗';
-      dialog.showModal();return;
+      location.assign(action.href);
+      return;
     }
     button.disabled=true;button.textContent='Conectando con Stripe…';
     try{
