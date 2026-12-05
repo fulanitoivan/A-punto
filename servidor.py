@@ -594,6 +594,20 @@ class Handler(BaseHTTPRequestHandler):
             if db.execute("SELECT 1 FROM pending_questions WHERE task=?",(tid,)).fetchone():
                 db.rollback()
                 raise Problem(409,"Esta tarea ya está preparando una respuesta.")
+            # Estimate work from the request and recent context before calling the tutor.
+            context_size = db.execute("""
+                SELECT COALESCE(SUM(length(question) + length(answer)
+                    + COALESCE(length(image_data), 0) / 100), 0)
+                FROM (SELECT question, answer, image_data FROM messages
+                      WHERE task=? ORDER BY seq DESC LIMIT 8)
+            """, (tid,)).fetchone()[0]
+            text_cost = len(stored_question) // 250 + context_size // 6000
+            attachment_cost = 0
+            if attachment:
+                attachment_cost = 1 + len(attachment["bytes"]) // (
+                    8000 if attachment["mime"].startswith("text/") else 500_000
+                )
+            cost = min(5, 1 + text_cost + attachment_cost)
             count_row=db.execute("SELECT used FROM chat_usage WHERE owner=? AND day=?",(uid,usage_day)).fetchone()
             month_row=db.execute("SELECT used FROM chat_monthly_usage WHERE owner=? AND month=?",(uid,usage_month)).fetchone()
             service_day_row=db.execute("SELECT used FROM service_daily_usage WHERE day=?",(usage_day,)).fetchone()
@@ -602,22 +616,22 @@ class Handler(BaseHTTPRequestHandler):
             month_used=month_row["used"] if month_row else 0
             service_day_used=service_day_row["used"] if service_day_row else 0
             service_month_used=service_month_row["used"] if service_month_row else 0
-            if used>=message_limit:
+            if used + cost > message_limit:
                 db.rollback()
-                raise Problem(429,f"Has alcanzado el límite de {message_limit} mensajes de hoy. Se renueva mañana.")
-            if month_used>=monthly_limit:
+                raise Problem(429,"Esta consulta supera el uso disponible hoy. Puedes acortarla o esperar a mañana.")
+            if month_used + cost > monthly_limit:
                 db.rollback()
-                raise Problem(429,f"Has alcanzado el límite mensual de {monthly_limit} mensajes. Se renueva el mes que viene.")
-            if service_day_used>=GLOBAL_DAILY_LIMIT:
+                raise Problem(429,"Esta consulta supera el uso disponible este mes. Puedes acortarla o esperar a que se renueve.")
+            if service_day_used + cost > GLOBAL_DAILY_LIMIT:
                 db.rollback()
                 raise Problem(429,"A Punto ha alcanzado su límite diario de uso. Vuelve a intentarlo mañana.")
-            if service_month_used>=GLOBAL_MONTHLY_LIMIT:
+            if service_month_used + cost > GLOBAL_MONTHLY_LIMIT:
                 db.rollback()
                 raise Problem(429,"A Punto ha alcanzado su límite mensual de uso. Se renovará el mes que viene.")
-            db.execute("INSERT INTO chat_usage(owner,day,used) VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1",(uid,usage_day))
-            db.execute("INSERT INTO chat_monthly_usage(owner,month,used) VALUES(?,?,1) ON CONFLICT(owner,month) DO UPDATE SET used=used+1",(uid,usage_month))
-            db.execute("INSERT INTO service_daily_usage(day,used) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET used=used+1",(usage_day,))
-            db.execute("INSERT INTO service_monthly_usage(month,used) VALUES(?,1) ON CONFLICT(month) DO UPDATE SET used=used+1",(usage_month,))
+            db.execute("INSERT INTO chat_usage(owner,day,used) VALUES(?,?,?) ON CONFLICT(owner,day) DO UPDATE SET used=used+excluded.used",(uid,usage_day,cost))
+            db.execute("INSERT INTO chat_monthly_usage(owner,month,used) VALUES(?,?,?) ON CONFLICT(owner,month) DO UPDATE SET used=used+excluded.used",(uid,usage_month,cost))
+            db.execute("INSERT INTO service_daily_usage(day,used) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET used=used+excluded.used",(usage_day,cost))
+            db.execute("INSERT INTO service_monthly_usage(month,used) VALUES(?,?) ON CONFLICT(month) DO UPDATE SET used=used+excluded.used",(usage_month,cost))
             db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,stored_question))
             db.commit()
             history=[]
@@ -638,17 +652,17 @@ class Handler(BaseHTTPRequestHandler):
                            (tid,stored_question,answer,attachment["bytes"] if attachment else None,
                             attachment["mime"] if attachment else None,attachment["name"] if attachment else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
-                return {"question":stored_question,"answer":answer,"usage":{"used":used+1,"limit":message_limit,"month_used":month_used+1,"month_limit":monthly_limit},
+                return {"question":stored_question,"answer":answer,"usage":{"used":used+cost,"limit":message_limit,"month_used":month_used+cost,"month_limit":monthly_limit},
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
                         "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
                         "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
             except Problem as error:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
-                db.execute("UPDATE chat_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?",(uid,usage_day))
-                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-1) WHERE owner=? AND month=?",(uid,usage_month))
-                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-1) WHERE day=?",(usage_day,))
-                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-1) WHERE month=?",(usage_month,))
+                db.execute("UPDATE chat_usage SET used=MAX(0,used-?) WHERE owner=? AND day=?",(cost,uid,usage_day))
+                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-?) WHERE owner=? AND month=?",(cost,uid,usage_month))
+                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-?) WHERE day=?",(cost,usage_day))
+                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-?) WHERE month=?",(cost,usage_month))
                 db.commit()
                 return {"error":error.message,"question":stored_question,"answer":None,
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
@@ -657,10 +671,10 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
-                db.execute("UPDATE chat_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?",(uid,usage_day))
-                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-1) WHERE owner=? AND month=?",(uid,usage_month))
-                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-1) WHERE day=?",(usage_day,))
-                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-1) WHERE month=?",(usage_month,))
+                db.execute("UPDATE chat_usage SET used=MAX(0,used-?) WHERE owner=? AND day=?",(cost,uid,usage_day))
+                db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-?) WHERE owner=? AND month=?",(cost,uid,usage_month))
+                db.execute("UPDATE service_daily_usage SET used=MAX(0,used-?) WHERE day=?",(cost,usage_day))
+                db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-?) WHERE month=?",(cost,usage_month))
                 db.commit()
                 return {"error":"No se pudo completar la respuesta. Inténtalo otra vez.","question":stored_question,"answer":None,
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,

@@ -34,3 +34,16 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .workspace-links>a.back[href="planes.html"]{background:#465849;border-color:#465849;color:white;font-weight:650}.workspace-links>a.back[href="planes.html"]:hover{background:#354638}
 
 .message-quota{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:3px 8px;width:min(90%,800px);margin:0 auto 8px;color:#686a60;font-size:.7rem}.message-quota progress{width:68px;height:5px}.message-quota progress::-webkit-progress-value{background:#c7863f}.message-quota progress::-moz-progress-bar{background:#c7863f}.profile-billing{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:12px;padding:12px 14px;background:#f4f1e7;border:1px solid #e0ddcf;border-radius:12px}.profile-billing>div{display:grid;gap:1px;flex:1}.profile-billing>div>span{font-size:.73rem;color:#656459}.profile-billing>div>strong{font-size:1.04rem}.profile-billing>div>small{font-size:.72rem;color:#69695f}.profile-billing>a,.profile-billing button{font-size:.78rem;color:#405241;text-decoration:underline;text-underline-offset:2px}.profile-billing button[hidden]{display:none}
+
+.desk-usage {
+  border: 1px solid #e4dbf0;
+  border-radius: 16px;
+  background: #f8f4fd;
+  color: #332b40;
+}
+.desk-usage summary { cursor: pointer; padding: 12px 14px; font-weight: 700; }
+.desk-usage-body { padding: 0 14px 14px; }
+.desk-usage-body p, .desk-usage-body dl { margin: 0 0 10px; }
+.desk-usage-body dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.desk-usage-body dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.desk-usage-body small, .desk-usage-body a { display: block; margin-top: 8px; }
