@@ -56,9 +56,53 @@ function createDesk(renderer){
   mesh(rubber,new T.RoundedBoxGeometry(.72,.92,.46,4,.13),'#eb929b',0,.68,0);
   mesh(rubber,new T.RoundedBoxGeometry(.74,.49,.48,4,.064),'#b2a1cf',0,.50,0);
   face(rubber,.54,.246,.13);
+  const freeShadows=[];
   for(const obj of [cup,rubber]){
     for(const sign of [-1,1])oval(obj,'#a07e59',sign*.22,.15,.08,.14,.12,.19);
-    oval(scene,'#c7cbb7',obj.position.x,.003,0,.58,.035,.43);
+    freeShadows.push(oval(scene,'#c7cbb7',obj.position.x,.003,0,.58,.035,.43));
+  }
+  // Normal: a bound notebook with paper edges and a fabric bookmark.
+  const notebook=body(0);
+  mesh(notebook,new T.RoundedBoxGeometry(1.38,1.66,.35,4,.09),'#fff0d4',0,1.03,0);
+  for(const z of [-.21,.21]){
+    mesh(notebook,new T.RoundedBoxGeometry(1.49,1.77,.12,4,.055),'#a492cf',0,1.03,z);
+  }
+  mesh(notebook,new T.RoundedBoxGeometry(.18,1.77,.53,4,.065),'#7560a3',-.67,1.03,0);
+  mesh(notebook,new T.RoundedBoxGeometry(.17,.43,.06,3,.025),'#eb986d',.43,.31,.29);
+  for(const y of [1.50,1.62]){
+    mesh(notebook,new T.RoundedBoxGeometry(.53,.04,.025,3,.012),'#d9c9ed',.11,y,.282);
+  }
+  face(notebook,1.02,.29,.15);
+
+  // Plus: a beveled golden star on a violet display stand.
+  const trophy=body(0);
+  const outline=new T.Shape();
+  for(let point=0;point<10;point++){
+    const angle=Math.PI/2+point*Math.PI/5;
+    const radius=point%2===0?.81:.40;
+    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+    if(point===0)outline.moveTo(x,y);else outline.lineTo(x,y);
+  }
+  outline.closePath();
+  mesh(trophy,new T.ExtrudeGeometry(outline,{depth:.20,bevelEnabled:true,
+    bevelThickness:.075,bevelSize:.065,bevelSegments:4}),'#f4b64d',0,1.38,-.1);
+  mesh(trophy,new T.CylinderGeometry(.13,.21,.53,24),'#c98138',0,.52,0);
+  mesh(trophy,new T.CylinderGeometry(.52,.63,.23,40),'#726197',0,.18,0);
+  face(trophy,1.40,.19,.15);
+
+  const names={
+    free:'Gratuito · Portalápices y goma en 3D',
+    normal:'Normal · Cuaderno en 3D',
+    plus:'Plus · Trofeo de estrella en 3D'
+  };
+  function selectFigure(){
+    const plan=canvas.dataset.plan;
+    canvas.setAttribute('aria-label',names[plan]||names.free);
+    notebook.visible=plan==='normal';
+    trophy.visible=plan==='plus';
+    cup.visible=rubber.visible=!notebook.visible&&!trophy.visible;
+    for(const object of freeShadows)object.visible=cup.visible;
+    sync();
   }
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let visible=false,frame=0,last=0;
@@ -66,6 +110,8 @@ function createDesk(renderer){
     cup.rotation.z=-.055+Math.sin(time)*.036;
     rubber.rotation.z=-.13+Math.sin(time*1.35)*.065;
     rubber.position.y=Math.max(0,Math.sin(time*1.35))*.045;
+    notebook.rotation.y=-.3+Math.sin(time*.85)*.18;
+    trophy.rotation.y=.17+Math.sin(time*.8)*.25;
     renderer.render(scene,camera);
   }
   function tick(stamp){
@@ -86,5 +132,7 @@ function createDesk(renderer){
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(canvas);
   motion.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
+  new MutationObserver(selectFigure).observe(canvas,{attributeFilter:['data-plan']});
+  selectFigure();
   resize();
 }

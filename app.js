@@ -52,6 +52,8 @@ async function request(path,data){
 }
 const state=await request('state');
 if(!state)throw new Error('Cuenta no disponible');
+const deskFigure=$('#desk-characters');
+if(deskFigure)deskFigure.dataset.plan=state.user.plan||'free';
 const tasks=state.tasks;
 state.study_day=await request('study-day',{day:key(new Date())});
 $('#profile-email').textContent=state.user.email;
