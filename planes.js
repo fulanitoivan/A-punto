@@ -4,10 +4,6 @@ try{
   const response=await fetch('/api/billing/config');
   if(response.ok)billing=await response.json();
 }catch{}
-if(billing.normal_enabled||billing.plus_enabled){
-  document.querySelector('.plans-lead').textContent='Empieza gratis y organiza el estudio a tu manera. Normal y Plus se contratan en el entorno de prueba de Stripe; no se realizan cargos reales.';
-  document.querySelector('.plans-note p').innerHTML='<strong>Stripe en modo de prueba.</strong> No se realizan cargos reales. El plan gratuito funciona hoy con 5 mensajes diarios y 60 al mes con el tutor. Normal y Plus proponen 20/300 y 40/600 mensajes diarios/mensuales, además de extras en preparación.';
-}
 for(const button of document.querySelectorAll('[data-coming]')){
   const plan=button.dataset.coming.toLowerCase();
   const enabled=billing[`${plan}_enabled`];
@@ -18,8 +14,8 @@ for(const button of document.querySelectorAll('[data-coming]')){
     if(availability)availability.textContent='Plan activo · gestionar en Stripe';
   }else if(enabled){
     button.querySelector('span').textContent='↗';
-    button.firstChild.textContent='Continuar con Stripe (prueba) ';
-    if(availability)availability.textContent='Stripe en modo de prueba';
+    button.firstChild.textContent='Suscribirme con Stripe ';
+    if(availability)availability.textContent='Suscripción mensual';
   }
   button.addEventListener('click',async()=>{
     document.querySelector('#coming-title').textContent=button.dataset.coming;
@@ -38,7 +34,7 @@ for(const button of document.querySelectorAll('[data-coming]')){
       dialog.showModal();return;
     }
     if(!billing.authenticated){
-      document.querySelector('#coming-copy').textContent='Inicia sesión con tu cuenta de A Punto para continuar al Checkout de Stripe en modo de prueba. No se aceptarán cargos reales.';
+      document.querySelector('#coming-copy').textContent='Inicia sesión con tu cuenta de A Punto para continuar al Checkout de Suscripción mensual. No se aceptarán cargos reales.';
       action.textContent='Iniciar sesión ↗';
       dialog.showModal();return;
     }
@@ -51,7 +47,7 @@ for(const button of document.querySelectorAll('[data-coming]')){
     }catch(error){
       document.querySelector('#coming-copy').textContent=error.message;
       action.textContent='Seguir con Gratuito ↗';action.href='registro.html';dialog.showModal();
-    }finally{button.disabled=false;button.textContent=hasSubscription?'Gestionar suscripción ↗':`Continuar con Stripe (prueba) ↗`;}
+    }finally{button.disabled=false;button.textContent=hasSubscription?'Gestionar suscripción ↗':`Suscribirme con Stripe ↗`;}
   });
 }
 document.querySelector('#close-coming').addEventListener('click',()=>dialog.close());

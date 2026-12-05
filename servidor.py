@@ -121,13 +121,20 @@ def database():
 
 def stripe_key():
     key=os.environ.get("STRIPE_SECRET_KEY", "").strip()
-    return key if key.startswith("sk_test_") else ""
+    return key if key.startswith(("rk_live_", "sk_live_")) else ""
+
+
+def stripe_ready():
+    base = urlsplit(os.environ.get("APP_BASE_URL", "").strip())
+    secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+    return bool(stripe_key() and secret.startswith("whsec_") and base.scheme == "https"
+                and base.hostname and not base.username and not base.query and not base.fragment)
 
 
 def stripe_call(path, values=None, method="POST"):
     key=stripe_key()
     if not key:
-        raise Problem(503,"Los pagos de prueba de Stripe todavía no están configurados.")
+        raise Problem(503,"Los pagos de Stripe todavía no están configurados.")
     url="https://api.stripe.com/v1/"+path.lstrip("/")
     body=urlencode(values or {}).encode() if method!="GET" else None
     request=Request(url,data=body,headers={"Authorization":"Basic "+base64.b64encode((key+":").encode()).decode(),
@@ -139,7 +146,7 @@ def stripe_call(path, values=None, method="POST"):
         try: detail=json.loads(error.read(4096)).get("error",{}).get("message","")
         except (ValueError,AttributeError): detail=""
         print(f"Stripe API HTTP {error.code}: {detail[:300]}",flush=True)
-        raise Problem(502,"Stripe no pudo completar la operación de prueba. Revisa la configuración del servicio.")
+        raise Problem(502,"Stripe no pudo completar la operación. Revisa la configuración del servicio.")
     except (URLError,TimeoutError,OSError):
         raise Problem(503,"No se pudo conectar con Stripe. Inténtalo otra vez.")
 
@@ -259,9 +266,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/api/billing/config":
-            key=stripe_key()
-            ready=bool(key and os.environ.get("STRIPE_WEBHOOK_SECRET") and os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").startswith("https://"))
-            output={"test_mode":True,"normal_enabled":bool(ready and os.environ.get("STRIPE_PRICE_NORMAL")),
+            ready=stripe_ready()
+            output={"normal_enabled":bool(ready and os.environ.get("STRIPE_PRICE_NORMAL")),
                     "plus_enabled":bool(ready and os.environ.get("STRIPE_PRICE_PLUS")),"authenticated":False}
             try:
                 with closing(connect()) as db:
@@ -344,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def stripe_webhook(self):
         secret=os.environ.get("STRIPE_WEBHOOK_SECRET","").strip()
-        if not secret:
+        if not stripe_ready():
             return self.result(503,{"error":"El webhook de Stripe no está configurado."})
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -364,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
             if not any(hmac.compare_digest(expected,value) for value in pieces.get("v1",[])):
                 return self.result(400,{"error":"Firma no válida."})
             event=json.loads(payload)
+            if not isinstance(event, dict) or event.get("livemode") is not True:
+                return self.result(400,{"error":"Se requiere un evento de producción."})
             with closing(connect()) as db,db:
                 event_id=event.get("id")
                 if not isinstance(event_id,str):
@@ -372,21 +380,18 @@ class Handler(BaseHTTPRequestHandler):
                 if inserted:
                     obj=event.get("data",{}).get("object",{})
                     kind=event.get("type","")
-                    if kind=="checkout.session.completed" and obj.get("mode")=="subscription":
-                        try: uid=int(obj.get("client_reference_id") or obj.get("metadata",{}).get("user_id"))
-                        except (TypeError,ValueError): uid=None
-                        plan=obj.get("metadata",{}).get("plan")
-                        if uid and plan in ("normal","plus") and obj.get("subscription"):
-                            db.execute("UPDATE users SET plan=?,stripe_customer=?,stripe_subscription=? WHERE id=?",
-                                       (plan,obj.get("customer"),obj.get("subscription"),uid))
-                    elif kind in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
+                    if kind in ("customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"):
                         metadata=obj.get("metadata",{})
                         try: uid=int(metadata.get("user_id"))
                         except (TypeError,ValueError): uid=None
                         if uid is None and obj.get("id"):
                             row=db.execute("SELECT id FROM users WHERE stripe_subscription=?",(obj["id"],)).fetchone()
                             uid=row["id"] if row else None
-                        plan=metadata.get("plan")
+                        price_to_plan = {value: name for name in PLAN_PRICES
+                                         if (value := os.environ.get("STRIPE_PRICE_" + name.upper(), "").strip())}
+                        plans = {price_to_plan.get(item.get("price", {}).get("id"))
+                                 for item in obj.get("items", {}).get("data", [])}
+                        plan = next(iter(plans)) if len(plans) == 1 else None
                         active=kind!="customer.subscription.deleted" and obj.get("status") in ("active","trialing")
                         chosen=plan if active and plan in ("normal","plus") else "free"
                         if uid:
@@ -444,12 +449,12 @@ class Handler(BaseHTTPRequestHandler):
             if current_user["plan"] in ("normal","plus"):
                 raise Problem(409,"Ya tienes una suscripción activa. Usa el portal para cambiarla.")
             price_id=os.environ.get("STRIPE_PRICE_"+plan.upper(),"").strip()
-            if not price_id or not stripe_key():
-                raise Problem(503,"La contratación de prueba todavía no está configurada.")
+            if not re.fullmatch(r"price_[A-Za-z0-9]+", price_id) or not stripe_ready():
+                raise Problem(503,"La contratación todavía no está configurada.")
             price=stripe_call("prices/"+price_id,method="GET")
-            if not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
-                raise Problem(503,"El precio de prueba de Stripe no coincide con la propuesta mensual en euros.")
-            base=os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").rstrip("/")
+            if price.get("livemode") is not True or not price.get("active") or price.get("currency")!="eur" or price.get("unit_amount")!=PLAN_PRICES[plan] or price.get("recurring",{}).get("interval")!="month" or price.get("recurring",{}).get("interval_count",1)!=1:
+                raise Problem(503,"El precio de Stripe no coincide con la propuesta mensual en euros.")
+            base=os.environ["APP_BASE_URL"].strip().rstrip("/")
             if not base.startswith("https://"):
                 raise Problem(503,"Configura APP_BASE_URL con una dirección HTTPS antes de activar pagos.")
             fields={"mode":"subscription","line_items[0][price]":price_id,"line_items[0][quantity]":"1",
@@ -460,12 +465,14 @@ class Handler(BaseHTTPRequestHandler):
             else:fields["customer_email"]=current_user["email"]
             session=stripe_call("checkout/sessions",fields)
             if not session.get("url"):
-                raise Problem(502,"Stripe no devolvió el enlace de pago de prueba.")
+                raise Problem(502,"Stripe no devolvió el enlace de pago.")
             return {"url":session["url"]},None
         if path == "/api/billing/portal":
+            if not stripe_ready():
+                raise Problem(503,"El portal de Stripe todavía no está configurado.")
             if not current_user["stripe_customer"]:
                 raise Problem(404,"Todavía no hay una suscripción de Stripe para esta cuenta.")
-            base=os.environ.get("APP_BASE_URL","https://a-punto.onrender.com").rstrip("/")
+            base=os.environ["APP_BASE_URL"].strip().rstrip("/")
             portal=stripe_call("billing_portal/sessions",{"customer":current_user["stripe_customer"],"return_url":base+"/planes.html"})
             return {"url":portal["url"]},None
         if path == "/api/study-day":
