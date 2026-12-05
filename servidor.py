@@ -106,7 +106,7 @@ def lesson_answer(user, task, question, history):
         "contents": [{"parts": [{"text": context}]}],
         "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}
     }).encode()
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     request = Request(url, data=body, headers={"Content-Type":"application/json", "x-goog-api-key":api_key}, method="POST")
     try:
         with urlopen(request, timeout=25) as response:
@@ -119,6 +119,8 @@ def lesson_answer(user, task, question, history):
         print(f"Gemini API HTTP {error.code}: {details[:400]}", flush=True)
         if error.code == 429:
             raise Problem(429, "El chat está recibiendo muchas preguntas. Espera un poco y vuelve a intentarlo.")
+        if error.code == 404:
+            raise Problem(502, "El modelo de Gemini configurado ya no está disponible. Se está actualizando.")
         if error.code in (400,403):
             raise Problem(502, "Gemini ha rechazado la clave o la configuración. El propietario puede revisar los registros de Render.")
         raise Problem(502, "No se pudo obtener una respuesta del asistente. Inténtalo otra vez.")
