@@ -170,6 +170,7 @@ def lesson_answer(user, task, question, history, attachment=None):
         "no sustituyas la respuesta solicitada por pistas ni obligues al estudiante a resolverlo primero. Responde en español y de forma apropiada "
         "para estudiantes adolescentes. Usa texto plano, sin Markdown, sin asteriscos para negritas, sin almohadillas de títulos ni barras "
         "invertidas de escape. Si hay adjunto, lee su contenido y ayuda con él; si algo no se distingue o no puedes leer el formato, pregunta. "
+        "Separa la introducción y las secciones con líneas en blanco. En listas, pon cada elemento en su propia línea. "
         "No afirmes que existe una IA conectada fuera de esta consulta.\n"
         f"Tarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
         f"Estudiante: {user['alias'] or 'Estudiante'}\nNueva pregunta: {question or 'Ayúdame con la imagen adjunta.'}"

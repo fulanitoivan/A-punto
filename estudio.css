@@ -47,3 +47,17 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .desk-usage-body dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }
 .desk-usage-body dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 .desk-usage-body small, .desk-usage-body a { display: block; margin-top: 8px; }
+
+#conversation .answer-copy { white-space: normal; line-height: 1.65; }
+.answer-copy > p, .answer-copy > ul { margin: 0; }
+.answer-copy > * + * { margin-top: .75em; }
+.answer-copy ul { padding-inline-start: 1.3em; }
+.answer-copy li + li { margin-top: .4em; }
+#chat-send-status {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff0dd;
+  color: #68351b;
+  line-height: 1.5;
+}

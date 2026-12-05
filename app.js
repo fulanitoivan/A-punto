@@ -40,15 +40,15 @@ function showError(message){
   if(!error){error=node('p',undefined,'account-error');error.setAttribute('role','alert');area.append(error);}
   error.textContent=message;
 }
-async function request(path,data){
+async function request(path,data,onError=showError){
   try{
     const options=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-A-Punto':'1','X-Cuenta':String(state.user.id)},body:JSON.stringify(data)};
     const response=await fetch('/api/'+path,options);
     if(response.status===401){location.replace('registro.html?modo=entrar');return null;}
     const result=await response.json();
-    if(!response.ok){showError(result.error);return null;}
+    if(!response.ok){onError(result.error,response.status);return null;}
     return result;
-  }catch{showError('No se pudo conectar con tu cuenta. Inténtalo otra vez.');return null;}
+  }catch{onError('No se pudo conectar con tu cuenta. Inténtalo otra vez.');return null;}
 }
 const state=await request('state');
 if(!state)throw new Error('Cuenta no disponible');
@@ -175,6 +175,28 @@ function selectChat(id){
   $('#context').focus({preventScroll:true});
 }
 $('#mobile-task').onchange=e=>selectChat(e.target.value);
+const chatErrors=new Map();
+function assistantBubble(message){
+  const bubble=node('div',undefined,'bubble assistant answer-copy');
+  const clean=message.replace(/&(?:#x20|#32|nbsp);/gi,' ');
+  let list;
+  for(const raw of clean.split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line){list=null;continue;}
+    const bullet=line.match(/^(?:[•*-]\s+)(.+)$/);
+    if(bullet){
+      if(!list){list=node('ul');bubble.append(list);}
+      list.append(node('li',bullet[1].replace(/\*\*/g,'')));
+      continue;
+    }
+    list=null;
+    const paragraph=node('p');
+    const parts=line.replace(/^#{1,6}\s+/,'').split(/\*\*(.+?)\*\*/);
+    parts.forEach((part,index)=>paragraph.append(index%2?node('strong',part):document.createTextNode(part)));
+    bubble.append(paragraph);
+  }
+  return bubble;
+}
 function renderChat() {
   const task=tasks.find(t=>t.id===activeId);
   $('#context').textContent=task.title;
@@ -195,9 +217,12 @@ function renderChat() {
     const shownFileName=fileName||(mime==='application/pdf'?'Documento PDF':mime?.startsWith('image/')?'Imagen adjunta':mime?.startsWith('text/')?'Documento de texto':null);
     if(shownFileName&&(!mime?.startsWith('image/')||!image)){const badge=node('div',undefined,'file-badge');badge.append(node('span',(mime==='application/pdf'?'📄 ':mime?.startsWith('text/')?'📝 ':mime?.startsWith('image/')?'🖼️ ':'📎 ')+shownFileName));line.append(badge);}
     if(fileText){const excerpt=fileText.length>1200?fileText.slice(0,1200)+'…':fileText;line.append(node('pre',excerpt,'file-excerpt'));}
-    if(message)line.append(node('p',message,'bubble '+role));
+    if(message)line.append(role==='assistant'?assistantBubble(message):node('p',message,'bubble '+role));
     messages.append(line);
   }
+  const notice=$('#chat-send-status');
+  notice.textContent=chatErrors.get(activeId)||'';
+  notice.hidden=!notice.textContent;
   const scroll=$('.study-scroll');scroll.scrollTop=scroll.scrollHeight;
 }
 function move(date){
@@ -296,16 +321,25 @@ async function send(message,file=selectedFile){
   const fileCopy=file?{...file}:null;
   const userEntry=['user',question||`Adjunto: ${fileCopy.name}`,fileCopy?.data||null,fileCopy?.mime||null,fileCopy?.name||null,fileCopy?.text||null];
   // Añade y pinta el mensaje en el historial antes de esperar la respuesta del servidor.
+  if($('#sendform button').disabled)return false;
+  chatErrors.delete(taskId);
   task.history.push(userEntry);if(activeId===taskId)renderChat();
   button.disabled=true;field.disabled=true;fileInput.disabled=true;
   const thinking=node('div',undefined,'chat-line assistant pending-answer');
   const author=node('small',undefined,'chat-author'),logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));
   thinking.append(author,node('p','Pensando…','bubble assistant'));$('#messages').append(thinking);scroll.scrollTop=scroll.scrollHeight;
-  const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name});
+  let failure='';
+  const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name},message=>{failure=message;});
   thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
-  if(!result){if(activeId===taskId)renderChat();return false;}
+  if(!result){
+    const index=task.history.indexOf(userEntry);
+    if(index>=0)task.history.splice(index,1);
+    if(failure)chatErrors.set(taskId,failure);
+    if(activeId===taskId)renderChat();
+    return false;
+  }
   if(result.usage)paintMessageQuota(result.usage.used,result.usage.limit,result.usage.month_used,result.usage.month_limit);
-  if(result.error){if(activeId===taskId){renderChat();showError(result.error);}return false;}
+  if(result.error){chatErrors.set(taskId,result.error);if(activeId===taskId)renderChat();return true;}
   task.history.push(['assistant',result.answer,null,null,null,null]);
   if(activeId===taskId)renderChat();
   if(selectedFile===file&&file)clearFile();
@@ -315,8 +349,12 @@ $('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textConte
 $('#sendform').onsubmit=async e=>{
   e.preventDefault();const field=$('#message'),text=field.value;
   if($('#sendform button').disabled||(!text.trim()&&!selectedFile))return;
+  const taskId=activeId;
   field.value='';
-  await send(text);
+  if(!await send(text)){
+    if(activeId===taskId)field.value=text;
+    else drafts.set(taskId,text);
+  }
 };
 render();
 
