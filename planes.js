@@ -61,3 +61,12 @@ for(const button of document.querySelectorAll('[data-coming]')){
 }
 document.querySelector('#close-coming').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+
+for (const control of document.querySelectorAll('.fabric-plan')) {
+  control.addEventListener('pointermove', event => {
+    const rect = control.getBoundingClientRect();
+    const position = (event.clientX - rect.left) / rect.width;
+    control.style.setProperty('--light', position * 100 + '%');
+    control.style.setProperty('--tilt', (position - .5) * 7 + 'deg');
+  });
+}
