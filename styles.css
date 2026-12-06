@@ -87,3 +87,16 @@ a.plush-signup:focus-visible { outline: 2px solid #d62e26; outline-offset: 4px; 
   a.plush-signup { border: 1px solid LinkText; color: LinkText; }
   a.plush-signup::before { display: none; }
 }
+
+a.plush-signup .plush-label {
+  pointer-events: none;
+  transition: transform .24s cubic-bezier(.2,.8,.25,1.3);
+}
+a.plush-signup:hover .plush-label {
+  transform: translate(var(--plush-x, 0px), var(--plush-y, 0px)) scale(1.065,.85) skewX(var(--plush-skew, 0deg));
+}
+a.plush-signup:active .plush-label { transform: translateY(4px) scale(1.065,.81); }
+@media (prefers-reduced-motion: reduce) {
+  a.plush-signup .plush-label { transition: none; }
+  a.plush-signup:hover .plush-label, a.plush-signup:active .plush-label { transform: none; }
+}
