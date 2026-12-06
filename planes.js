@@ -73,7 +73,7 @@ for (const control of document.querySelectorAll('.fabric-plan')) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const w = rect.width, h = rect.height, radius = Math.min(28, h / 2, w / 2);
       const points = [];
-      // Sample the rounded outline and press inward only near the cursor.
+      // Sample the rounded outline and bulge outward only near the cursor.
       const corners = [[w-radius,radius,-90],[w-radius,h-radius,0],
                        [radius,h-radius,90],[radius,radius,180]];
       const outline = [];
@@ -90,8 +90,8 @@ for (const control of document.querySelectorAll('.fabric-plan')) {
         for (let n = 0; n < steps; n++) {
           const px = ax + dx*n/steps, py = ay + dy*n/steps;
           const distance = Math.hypot(px - x*w, py - y*h);
-          const dent = 5 * Math.max(0, 1 - (distance/26)**2)**2;
-          points.push(`${px - dy/length*dent}px ${py + dx/length*dent}px`);
+          const bulge = 5 * Math.max(0, 1 - (distance/26)**2)**2;
+          points.push(`${px + 6 + dy/length*bulge}px ${py + 6 - dx/length*bulge}px`);
         }
       });
       control.style.setProperty('--local-outline', 'polygon(' + points.join(',') + ')');

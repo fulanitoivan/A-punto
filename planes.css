@@ -27,6 +27,17 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .fabric-plan.tracking {
+    isolation: isolate;
+    background: transparent;
+    box-shadow: none;
+  }
+  .fabric-plan.tracking::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(ellipse 32px 22px at var(--pointer-x) var(--pointer-y), #510a0038, transparent), url(assets/plush-grain.svg), radial-gradient(ellipse at 45% 12%,#f65343,#be2d25 72%,#991f19);
     clip-path: var(--local-outline);
   }
   .fabric-plan.tracking::after {
