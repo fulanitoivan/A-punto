@@ -288,14 +288,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.result(200,output)
         if path == "/api/stripe/webhook":
             return self.send_error(405)
-        if path in ("/api/state","/calendario.html","/registro.html"):
+        if path in ("/api/state","/calendario.html","/chat.html","/registro.html"):
             with closing(connect()) as db:
                 try:
                     user = self.user(db)
                 except Problem as error:
                     if path == "/api/state":
                         return self.result(error.status, {"error":error.message})
-                    if path == "/calendario.html":
+                    if path in ("/calendario.html","/chat.html"):
                         return self.redirect("/registro.html?modo=entrar")
                 else:
                     if path == "/registro.html":
@@ -318,8 +318,8 @@ class Handler(BaseHTTPRequestHandler):
                         user_data["messages_month_used"]=month_used["used"] if month_used else 0
                         user_data["messages_month_limit"]=MONTHLY_MESSAGE_LIMITS.get(user["plan"],MONTHLY_MESSAGE_LIMITS["free"])
                         return self.result(200, {"user":user_data,"tasks":list(tasks.values())})
-        name = path.lstrip("/") or "index.html"
-        if name in ("calendario.html","registro.html") and path != "/"+name:
+        name = "calendario.html" if path == "/chat.html" else path.lstrip("/") or "index.html"
+        if name in ("calendario.html","registro.html") and path not in ("/"+name, "/chat.html"):
             return self.redirect("/"+name)
         file = (ROOT / name).resolve()
         if not (name in PUBLIC or (ROOT / "assets") in file.parents) or not file.is_file():

@@ -158,6 +158,7 @@ const drafts=new Map();
 function selectChat(id){
   if(activeId)drafts.set(activeId,$('#message').value);
   activeId=id;
+  if(location.pathname==='/chat.html')history.replaceState(history.state,'',chatUrl(id));
   $('#message').value=drafts.get(id)||'';
   const list=$('#thread-list'),picker=$('#mobile-task');
   list.replaceChildren();picker.replaceChildren();
@@ -232,9 +233,41 @@ function move(date){
 $('#prev').onclick=()=>move(firstOf(month,-1));
 $('#next').onclick=()=>move(firstOf(month,1));
 $('#today').onclick=()=>move(new Date());
-function openTaskChat(id){
-  $('#conversation').showModal();selectChat(id);
+const conversation=$('#conversation');
+function chatUrl(id){
+  return '/chat.html?'+new URLSearchParams({tarea:id});
 }
+function syncChatRoute(){
+  if(location.pathname==='/chat.html'){
+    const id=new URLSearchParams(location.search).get('tarea');
+    if(tasks.some(task=>task.id===id)){
+      if(!conversation.open)conversation.showModal();
+      selectChat(id);
+      document.title='Chat de estudio · A Punto';
+      return;
+    }
+    history.replaceState(null,'','/calendario.html');
+  }
+  if(conversation.open)conversation.close();
+  document.title='Mi calendario · A Punto';
+}
+function openTaskChat(id){
+  history.pushState({fromCalendar:true},'',chatUrl(id));
+  syncChatRoute();
+}
+function closeTaskChat(){
+  if(location.pathname!=='/chat.html')return;
+  if(history.state?.fromCalendar)history.back();
+  else{
+    history.replaceState(null,'','/calendario.html');
+    syncChatRoute();
+  }
+}
+window.addEventListener('popstate',syncChatRoute);
+conversation.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeTaskChat();
+});
 $('#rail-chat').onclick=()=>{
   const task=tasks.find(t=>t.id===activeId)||tasks.find(t=>t.history.length)||tasks[0];
   if(task)openTaskChat(task.id);
@@ -255,7 +288,7 @@ function addTask(date,fromChat=false){
 }
 $('#add').onclick=()=>addTask(selected);
 $('#new-day').onclick=()=>addTask(selected);
-$('#close-chat').onclick=()=>$('#conversation').close();
+$('#close-chat').onclick=closeTaskChat;
 $('#cancel').onclick=()=>$('#taskdialog').close();
 $('#taskform').onsubmit=async e=>{
   e.preventDefault();
@@ -357,6 +390,7 @@ $('#sendform').onsubmit=async e=>{
   }
 };
 render();
+syncChatRoute();
 
 $('#message').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
