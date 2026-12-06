@@ -197,14 +197,24 @@ def lesson_answer(user, task, question, history, attachment=None):
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     request = Request(url, data=body, headers={"Content-Type":"application/json", "x-goog-api-key":api_key}, method="POST")
     try:
-        with urlopen(request, timeout=25) as response:
-            result = json.loads(response.read(1_000_000))
+        for attempt in range(2):
+            try:
+                with urlopen(request, timeout=25) as response:
+                    result = json.loads(response.read(1_000_000))
+                break
+            except HTTPError as error:
+                if error.code != 503 or attempt == 1:
+                    raise
+                error.close()
+                time.sleep(1)
     except HTTPError as error:
         try:
             details = json.loads(error.read(4096)).get("error", {}).get("message", "")
         except (ValueError, AttributeError):
             details = ""
         print(f"Gemini API HTTP {error.code}: {details[:400]}", flush=True)
+        if error.code == 503:
+            raise Problem(503, "Gemini está saturado ahora mismo. Vuelve a intentarlo en unos instantes. No se descuentan créditos por este fallo.")
         if error.code == 429:
             raise Problem(429, "El chat está recibiendo muchas preguntas. Espera un poco y vuelve a intentarlo.")
         if error.code == 404:
