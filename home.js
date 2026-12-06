@@ -54,14 +54,15 @@ for (const button of document.querySelectorAll('.plush-signup')) {
     const rect = button.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width * 2 - 1;
     const y = (event.clientY - rect.top) / rect.height * 2 - 1;
-    button.style.setProperty('--plush-x', `${x * 4}px`);
-    button.style.setProperty('--plush-y', `${2 + y * 2}px`);
-    button.style.setProperty('--plush-skew', `${x * -5}deg`);
-    button.style.setProperty('--plush-light', `${50 + x * 35}%`);
-    button.style.setProperty('--plush-radius', `${40 - x * 8}px ${40 + x * 8}px ${40 - y * 8}px ${40 + y * 8}px`);
+    button.style.setProperty('--plush-x', `${x * 7}px`);
+    button.style.setProperty('--plush-y', `${3 + y * 3}px`);
+    button.style.setProperty('--plush-skew', `${x * -8}deg`);
+    button.style.setProperty('--plush-light', `${50 + x * 50}%`);
+    button.style.setProperty('--plush-light-y', `${50 + y * 50}%`);
+    button.style.setProperty('--plush-radius', `${40 - x * 13}px ${40 + x * 13}px ${40 - y * 13}px ${40 + y * 13}px`);
   });
   button.addEventListener('pointerleave', () => {
-    for (const name of ['x', 'y', 'skew', 'light', 'radius']) {
+    for (const name of ['x', 'y', 'skew', 'light', 'light-y', 'radius']) {
       button.style.removeProperty('--plush-' + name);
     }
   });
