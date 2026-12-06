@@ -129,3 +129,22 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
   background:transparent;
 }
 .calendar-menu nav :is(a,button):is(:hover,:focus-visible) {background:#ffffff20}
+
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-menu[open] nav {
+    animation: calendar-menu-unfold .3s ease-out both;
+  }
+  .calendar-menu[open] nav > * {
+    animation: calendar-menu-item .24s ease-out both;
+  }
+  .calendar-menu[open] nav > :nth-child(2) { animation-delay: .065s; }
+  .calendar-menu[open] nav > :nth-child(3) { animation-delay: .13s; }
+}
+@keyframes calendar-menu-unfold {
+  from { clip-path: inset(0 0 100% 0 round 0 0 25px 25px); }
+  to { clip-path: inset(0 -24px -24px -24px); }
+}
+@keyframes calendar-menu-item {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
