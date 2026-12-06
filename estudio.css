@@ -109,6 +109,7 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .calendar-menu {position:static}
 .calendar-menu summary {cursor:pointer;list-style:none}
 .calendar-menu summary::-webkit-details-marker {display:none}
+.workspace .calendar-menu:not([open]) nav {display:none}
 .workspace .calendar-menu nav {
   position:absolute;
   inset-inline:0;
