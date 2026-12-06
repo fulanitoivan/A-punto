@@ -180,3 +180,36 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 #conversation .answer-copy > * + * { margin-block-start: .85em; }
 #conversation .answer-copy h3 { font-size: 1.12em; line-height: 1.35; }
 #conversation .answer-copy :is(ul,ol) { padding-inline-start: 1.4em; }
+
+.desk-content > .paperbook { isolation:isolate; }
+.desk-content > .paperbook > .binding { z-index:4; }
+.page-turn {
+  position:absolute;
+  inset:0;
+  z-index:3;
+  pointer-events:none;
+  perspective:2200px;
+  perspective-origin:50% 0;
+  border-radius:inherit;
+  overflow:clip;
+}
+.page-turn .turn-sheet {
+  position:absolute;
+  top:0;
+  left:0;
+  width:100%;
+  margin:0;
+  overflow:hidden;
+  transform-origin:50% 0;
+  backface-visibility:hidden;
+  box-shadow:0 8px 18px #3f331c33;
+}
+.page-shadow,.page-curl {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.page-shadow { background:linear-gradient(#372b1d,transparent 95%); }
+.page-curl {
+  background:linear-gradient(175deg,transparent 20%,#68532114 38%,#fffdf5a8 50%,#60451b32 62%,transparent 82%);
+}

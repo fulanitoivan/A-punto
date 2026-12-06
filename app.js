@@ -235,9 +235,66 @@ function renderChat() {
   notice.hidden=!notice.textContent;
   const scroll=$('.study-scroll');scroll.scrollTop=scroll.scrollHeight;
 }
+const book = document.querySelector('.desk-content .planner');
+let finishTurn;
+function paperCopy() {
+  const sheet = book.cloneNode(true);
+  sheet.classList.add('turn-sheet');
+  sheet.querySelector('.binding').remove();
+  sheet.querySelectorAll('[id]').forEach(item => item.removeAttribute('id'));
+  sheet.inert = true;
+  sheet.setAttribute('aria-hidden', 'true');
+  sheet.style.height = book.offsetHeight + 'px';
+  return sheet;
+}
+
+function turnPage(previous, forward) {
+  const layer = node('div', undefined, 'page-turn');
+  const moving = forward ? previous : paperCopy();
+  const shade = node('div', undefined, 'page-shadow');
+  const curl = node('div', undefined, 'page-curl');
+  if (!forward) layer.append(previous);
+  moving.append(curl);
+  layer.append(shade, moving);
+  book.append(layer);
+  const duration = compact.matches ? 420 : 660;
+  const timing = {duration, direction:forward ? 'normal' : 'reverse', fill:'both',
+    easing:'cubic-bezier(.36,.04,.24,1)'};
+  const flip = moving.animate([
+    {transform:'rotateX(0deg)', offset:0},
+    {transform:'rotateX(12deg) skewX(-.4deg)', offset:.22},
+    {transform:'rotateX(48deg) skewX(-1deg)', offset:.54},
+    {transform:'rotateX(91deg)', offset:.79},
+    {transform:'rotateX(108deg)', offset:1}
+  ], timing);
+  shade.animate([{opacity:0},{opacity:.32,offset:.28},{opacity:0,offset:.8},{opacity:0}],timing);
+  curl.animate([
+    {transform:'translateY(100%)',opacity:0},
+    {transform:'translateY(48%)',opacity:1,offset:.32},
+    {transform:'translateY(-40%)',opacity:.85,offset:.72},
+    {transform:'translateY(-100%)',opacity:0}
+  ], timing);
+  const clear = () => {
+    layer.remove();
+    if (finishTurn === clear) finishTurn = null;
+  };
+  finishTurn = clear;
+  flip.onfinish = clear;
+  layer.addEventListener('animationcancel',clear);
+}
+
 function move(date){
-  month=firstOf(date);selected=key(date);
-  $('#day-detail').hidden=!compact.matches;render();
+  finishTurn?.();
+  const nextMonth = firstOf(date);
+  const forward = nextMonth > month;
+  const animate = nextMonth.getTime() !== month.getTime() && book.animate &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous = animate ? paperCopy() : null;
+  month=nextMonth;
+  selected=key(date);
+  $('#day-detail').hidden=!compact.matches;
+  render();
+  if(previous)turnPage(previous, forward);
 }
 $('#prev').onclick=()=>move(firstOf(month,-1));
 $('#next').onclick=()=>move(firstOf(month,1));
