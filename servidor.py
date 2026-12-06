@@ -168,9 +168,9 @@ def lesson_answer(user, task, question, history, attachment=None):
         "con los pasos o el razonamiento necesario. No le regañes, no le atribuyas pereza ni le hagas justificar por qué lo necesita. "
         "Cuando venga bien, añade al final una explicación breve, una comprobación o una pregunta opcional para que también pueda aprender; "
         "no sustituyas la respuesta solicitada por pistas ni obligues al estudiante a resolverlo primero. Responde en español y de forma apropiada "
-        "para estudiantes adolescentes. Usa texto plano, sin Markdown, sin asteriscos para negritas, sin almohadillas de títulos ni barras "
-        "invertidas de escape. Si hay adjunto, lee su contenido y ayuda con él; si algo no se distingue o no puedes leer el formato, pregunta. "
-        "Separa la introducción y las secciones con líneas en blanco. En listas, pon cada elemento en su propia línea. "
+        "para estudiantes adolescentes. Usa Markdown sencillo: títulos con ##, términos en negrita con **, "
+        "listas con un elemento por línea y párrafos separados por líneas en blanco. "
+        "Si hay un adjunto, lee su contenido; pregunta si alguna parte no se distingue. "
         "No afirmes que existe una IA conectada fuera de esta consulta.\n"
         f"Tarea: {task['title']}\nTipo: {task['kind']}\nFecha: {task['date']}\n"
         f"Estudiante: {user['alias'] or 'Estudiante'}\nNueva pregunta: {question or 'Ayúdame con la imagen adjunta.'}"
@@ -193,7 +193,7 @@ def lesson_answer(user, task, question, history, attachment=None):
             old_parts.append({"text": f"Contenido del archivo adjunto: {old_text}"})
         contents.append({"role": "user" if role == "user" else "model", "parts": old_parts})
     contents.append({"role": "user", "parts": parts})
-    body = json.dumps({"contents": contents, "generationConfig": {"temperature": 0.55, "maxOutputTokens": 650}}).encode()
+    body = json.dumps({"contents": contents, "generationConfig": {"temperature": 0.55, "maxOutputTokens": 2200}}).encode()
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     request = Request(url, data=body, headers={"Content-Type":"application/json", "x-goog-api-key":api_key}, method="POST")
     try:
@@ -229,14 +229,10 @@ def lesson_answer(user, task, question, history, attachment=None):
                         for part in candidate["content"]["parts"] if "text" in part).strip()
     except (KeyError, TypeError):
         answer = ""
-    # Normaliza respuestas previas del modelo que hayan llegado con escapes Markdown literales.
-    answer = re.sub(r"\\([\\`*_{}\[\]()#+.!|>~-])", r"\1", answer)
-    answer = answer.replace("**", "").replace("__", "").replace("`", "")
-    answer = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", answer)
-    answer = re.sub(r"(?m)^\s*[-*]\s+", "• ", answer)
-    answer = re.sub(r"(?m)^\s*\d+[.)]\s+", "• ", answer)
-    if not answer or len(answer)>8000:
+    if not answer or len(answer)>20000:
         raise Problem(502, "El asistente no pudo preparar una respuesta. Prueba a reformular tu pregunta.")
+    if result["candidates"][0].get("finishReason") == "MAX_TOKENS":
+        answer += "\n\n**El resumen quedó incompleto. Puedes pedir que continúe desde el último apartado.**"
     return answer
 
 

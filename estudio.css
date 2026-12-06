@@ -175,3 +175,8 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
   from {opacity:0;transform:translateY(20px) scale(.94)}
   to {opacity:1;transform:none}
 }
+
+#conversation .answer-copy > :is(p,h3,ul,ol) { margin: 0; }
+#conversation .answer-copy > * + * { margin-block-start: .85em; }
+#conversation .answer-copy h3 { font-size: 1.12em; line-height: 1.35; }
+#conversation .answer-copy :is(ul,ol) { padding-inline-start: 1.4em; }

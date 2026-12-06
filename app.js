@@ -184,17 +184,26 @@ function assistantBubble(message){
   for(const raw of clean.split(/\r?\n/)){
     const line=raw.trim();
     if(!line){list=null;continue;}
-    const bullet=line.match(/^(?:[•*-]\s+)(.+)$/);
+    const bullet=line.match(/^(?:([•*-])|(\d+)[.)])\s+(.+)$/);
+    const heading=line.match(/^#{1,6}\s+(.+)$/);
+    let block, content;
     if(bullet){
-      if(!list){list=node('ul');bubble.append(list);}
-      list.append(node('li',bullet[1].replace(/\*\*/g,'')));
-      continue;
+      const tag=bullet[2]?'ol':'ul';
+      if(list?.localName!==tag){list=node(tag);bubble.append(list);}
+      block=node('li');
+      list.append(block);
+      content=bullet[3];
+    }else{
+      list=null;
+      block=node(heading?'h3':'p');
+      bubble.append(block);
+      content=heading?heading[1]:line;
     }
-    list=null;
-    const paragraph=node('p');
-    const parts=line.replace(/^#{1,6}\s+/,'').split(/\*\*(.+?)\*\*/);
-    parts.forEach((part,index)=>paragraph.append(index%2?node('strong',part):document.createTextNode(part)));
-    bubble.append(paragraph);
+    const term=content.match(/^([^:*]{2,75}\([^()]+\)):\s/);
+    if(term)content='**'+term[1]+'**'+content.slice(term[1].length);
+    content.split(/\*\*(.+?)\*\*/).forEach((part,index)=>{
+      block.append(index%2?node('strong',part):document.createTextNode(part));
+    });
   }
   return bubble;
 }
