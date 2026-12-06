@@ -70,8 +70,32 @@ for (const control of document.querySelectorAll('.fabric-plan')) {
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
     control.style.setProperty('--pointer-x', x * 100 + '%');
     control.style.setProperty('--pointer-y', y * 100 + '%');
-    control.style.setProperty('--stretch-x', 1 + .055 * Math.abs(2 * x - 1));
-    control.style.setProperty('--stretch-y', 1 + .12 * Math.abs(2 * y - 1));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const w = rect.width, h = rect.height, radius = Math.min(28, h / 2, w / 2);
+      const points = [];
+      // Sample the rounded outline and press inward only near the cursor.
+      const corners = [[w-radius,radius,-90],[w-radius,h-radius,0],
+                       [radius,h-radius,90],[radius,radius,180]];
+      const outline = [];
+      for (const [cx, cy, start] of corners) {
+        for (let step = 0; step <= 8; step++) {
+          const angle = (start + step * 90 / 8) * Math.PI / 180;
+          outline.push([cx + radius*Math.cos(angle), cy + radius*Math.sin(angle)]);
+        }
+      }
+      outline.forEach(([ax, ay], index) => {
+        const [bx, by] = outline[(index + 1) % outline.length];
+        const dx = bx - ax, dy = by - ay, length = Math.hypot(dx, dy);
+        const steps = Math.ceil(length / 5);
+        for (let n = 0; n < steps; n++) {
+          const px = ax + dx*n/steps, py = ay + dy*n/steps;
+          const distance = Math.hypot(px - x*w, py - y*h);
+          const dent = 5 * Math.max(0, 1 - (distance/26)**2)**2;
+          points.push(`${px - dy/length*dent}px ${py + dx/length*dent}px`);
+        }
+      });
+      control.style.setProperty('--local-outline', 'polygon(' + points.join(',') + ')');
+    }
     control.classList.add('tracking');
   }
   control.addEventListener('pointerenter', trackPointer);

@@ -21,14 +21,21 @@
 .pricing-column dl div {padding:12px 0;border-bottom:1px solid #d6d3cf}
 .pricing-column dt {font-size:.78rem;color:#615d59}
 .pricing-column dd {margin:3px 0 0;font-weight:700}
-.fabric-plan {display:grid;grid-auto-flow:column;justify-content:center;align-items:center;gap:5px;text-align:center;margin-top:auto;padding:14px 8px;border:0;border-radius:28px;color:white;font:inherit;font-weight:700;background:url(assets/plush-grain.svg),radial-gradient(ellipse at 45% 12%,#f65343,#be2d25 72%,#991f19);box-shadow:inset 0 2px 3px #ffdace80,inset 0 -4px 7px #66140f88,0 4px 7px #45100924;transition:transform .18s}
+.fabric-plan {position:relative;display:grid;grid-auto-flow:column;justify-content:center;align-items:center;gap:5px;text-align:center;margin-top:auto;padding:14px 8px;border:0;border-radius:28px;color:white;font:inherit;font-weight:700;background:url(assets/plush-grain.svg),radial-gradient(ellipse at 45% 12%,#f65343,#be2d25 72%,#991f19);box-shadow:inset 0 2px 3px #ffdace80,inset 0 -4px 7px #66140f88,0 4px 7px #45100924;transition:transform .18s}
 .fabric-plan.tracking {
-  background-image: radial-gradient(ellipse 32px 22px at var(--pointer-x) var(--pointer-y), #510a0ab8, transparent), url(assets/plush-grain.svg), radial-gradient(ellipse at 45% 12%,#f65343,#be2d25 72%,#991f19);
+  background-image: radial-gradient(ellipse 32px 22px at var(--pointer-x) var(--pointer-y), #510a0038, transparent), url(assets/plush-grain.svg), radial-gradient(ellipse at 45% 12%,#f65343,#be2d25 72%,#991f19);
 }
 @media (prefers-reduced-motion:no-preference) {
   .fabric-plan.tracking {
-    transform-origin: calc(100% - var(--pointer-x)) calc(100% - var(--pointer-y));
-    transform: scale(var(--stretch-x), var(--stretch-y));
+    clip-path: var(--local-outline);
+  }
+  .fabric-plan.tracking::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: url(assets/plush-grain.svg) 2px 3px / 127px 117px;
+    mask-image: radial-gradient(circle 23px at var(--pointer-x) var(--pointer-y), black, transparent);
   }
 }
 .fabric-plan:focus-visible {outline:3px solid #292524;outline-offset:3px}
