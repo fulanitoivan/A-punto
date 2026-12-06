@@ -550,3 +550,22 @@ $('#preferences').onsubmit=async e=>{
   if($('#conversation').open)renderChat();
   $('#profile-status').textContent='Ajustes guardados.';
 };
+
+import {setupPractice} from './assets/pau.js';
+
+setupPractice(async (title, exercise, attempt) => {
+  const name = 'PAU · ' + title;
+  let task = tasks.find(item => item.title === name && item.kind === 'Estudio');
+  if (!task) {
+    task = await request('tasks', {title:name, kind:'Estudio', date:key(new Date()), time:''});
+    if (!task) return null;
+    tasks.push(task);
+    render();
+  }
+  return () => {
+    openTaskChat(task.id);
+    $('#message').value = 'Revisa mi intento de este ejercicio tipo PAU y dime qué puedo mejorar.\n\n' +
+      exercise + '\n\nMi intento: ' + attempt;
+    $('#message').focus();
+  };
+});
