@@ -95,3 +95,35 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
   .monthday-header .daynum { min-width: 16px; padding-inline: 1px; }
   .monthday-header .day-add { width: 24px; height: 24px; }
 }
+
+.workspace .calendar-bar {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: min(94%, 480px);
+  justify-content: space-between;
+  margin: 0 auto;
+  border-radius: 0 0 25px 25px;
+}
+.calendar-menu {position:relative}
+.calendar-menu summary {cursor:pointer;list-style:none}
+.calendar-menu summary::-webkit-details-marker {display:none}
+.workspace .calendar-menu nav {
+  position:absolute;
+  right:0;
+  top:calc(100% + 15px);
+  display:grid;
+  min-width:165px;
+  padding:10px;
+  gap:4px;
+  border-radius:16px;
+  background:#20201f;
+  box-shadow:0 6px 20px #0003;
+}
+.calendar-menu nav a,.calendar-menu nav button {
+  padding:9px 12px;
+  border-radius:8px;
+  text-align:left;
+  color:white;
+}
+.calendar-menu nav a:hover,.calendar-menu nav button:hover {background:#ffffff20}
