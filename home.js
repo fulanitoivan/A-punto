@@ -62,10 +62,13 @@ for (const button of document.querySelectorAll('.plush-signup')) {
     button.style.setProperty('--plush-skew', `${x * -8}deg`);
     button.style.setProperty('--plush-light', `${50 + x * 50}%`);
     button.style.setProperty('--plush-light-y', `${50 + y * 50}%`);
+    const vertical = Math.sign(y) * Math.pow(Math.abs(y), 1.5);
+    button.style.setProperty('--plush-edge-top', `${50 - vertical * 28}%`);
+    button.style.setProperty('--plush-edge-bottom', `${50 + vertical * 28}%`);
     button.style.setProperty('--plush-radius', `${40 - x * 13}px ${40 + x * 13}px ${40 - y * 13}px ${40 + y * 13}px`);
   });
   button.addEventListener('pointerleave', () => {
-    for (const name of ['x', 'y', 'skew', 'light', 'light-y', 'radius', 'width', 'height']) {
+    for (const name of ['x', 'y', 'skew', 'light', 'light-y', 'radius', 'width', 'height', 'edge-top', 'edge-bottom']) {
       button.style.removeProperty('--plush-' + name);
     }
   });
