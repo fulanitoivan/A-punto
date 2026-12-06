@@ -54,6 +54,9 @@ for (const button of document.querySelectorAll('.plush-signup')) {
     const rect = button.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width * 2 - 1;
     const y = (event.clientY - rect.top) / rect.height * 2 - 1;
+    const pressure = Math.min(1, Math.hypot(x, y));
+    button.style.setProperty('--plush-width', 1 + pressure * .055);
+    button.style.setProperty('--plush-height', 1 - pressure * .045);
     button.style.setProperty('--plush-x', `${x * 7}px`);
     button.style.setProperty('--plush-y', `${3 + y * 3}px`);
     button.style.setProperty('--plush-skew', `${x * -8}deg`);
@@ -62,7 +65,7 @@ for (const button of document.querySelectorAll('.plush-signup')) {
     button.style.setProperty('--plush-radius', `${40 - x * 13}px ${40 + x * 13}px ${40 - y * 13}px ${40 + y * 13}px`);
   });
   button.addEventListener('pointerleave', () => {
-    for (const name of ['x', 'y', 'skew', 'light', 'light-y', 'radius']) {
+    for (const name of ['x', 'y', 'skew', 'light', 'light-y', 'radius', 'width', 'height']) {
       button.style.removeProperty('--plush-' + name);
     }
   });

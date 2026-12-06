@@ -73,7 +73,7 @@ a.plush-signup:hover, a.plush-signup:active {
 }
 a.plush-signup:hover::before {
   --plush-glint: #ff9a7770;
-  transform: translate(var(--plush-x, 0px), var(--plush-y, 0px)) scale(1.065,.85) skewX(var(--plush-skew, 0deg));
+  transform: translate(var(--plush-x, 0px), var(--plush-y, 0px)) scale(var(--plush-width, 1), var(--plush-height, 1)) skewX(var(--plush-skew, 0deg));
   border-radius: var(--plush-radius, 40px);
   box-shadow: inset 0 2px 4px #ffd6c76b, inset -5px -5px 8px #4e0a09c0, 0 2px 4px #44141442;
 }
@@ -93,7 +93,7 @@ a.plush-signup .plush-label {
   transition: transform .24s cubic-bezier(.2,.8,.25,1.3);
 }
 a.plush-signup:hover .plush-label {
-  transform: translate(var(--plush-x, 0px), var(--plush-y, 0px)) scale(1.065,.85) skewX(var(--plush-skew, 0deg));
+  transform: translate(var(--plush-x, 0px), var(--plush-y, 0px)) scale(var(--plush-width, 1), var(--plush-height, 1)) skewX(var(--plush-skew, 0deg));
 }
 a.plush-signup:active .plush-label { transform: translateY(4px) scale(1.065,.81); }
 @media (prefers-reduced-motion: reduce) {
