@@ -1,0 +1,15 @@
+.library {padding-block:clamp(36px,8vw,95px);max-width:1120px}
+.library-intro h1 {font-size:clamp(3rem,9vw,7.5rem);line-height:.92;letter-spacing:-.08em;margin-bottom:24px}
+.library-intro h1 span {color:#dc3d32}
+.library-intro p {color:#55534d;margin-bottom:24px}
+.library-intro label {display:block;font-weight:700;margin-bottom:8px}
+.library-intro input {width:100%;padding:16px 18px;font:inherit;border:1px solid #ccc9bb;border-radius:14px;background:#fff}
+.library-feature,.library-study {margin-block:28px;padding:24px;border-radius:20px;background:#eee9f5}
+.library-feature:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.library-feature p,.library-study p {margin-block:8px}
+#library-results section {margin-top:30px}
+#library-results ul {list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:12px}
+#library-results a {display:block;height:100%;padding:12px 14px;border:1px solid #ddd7cd;border-radius:12px;background:#fffdf7}
+#library-results a:hover {background:#f8e6e2}
+.library-study a {text-decoration:underline}
+.library-page header {white-space:normal;gap:16px}

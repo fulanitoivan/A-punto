@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca de exámenes · A Punto</title>
+<link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assets/biblioteca.css"><script type="module" src="assets/biblioteca.js"></script>
+</head>
+<body class="library-page">
+<header><a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a><a href="calendario.html">Mi calendario ↗</a></header>
+<main class="wrap library">
+  <section class="library-intro">
+    <h1>Tu biblioteca<br>de exámenes<span>.</span></h1>
+    <p>Encuentra exámenes oficiales de Selectividad por comunidad, asignatura o curso.</p>
+    <label for="library-search">Buscar en la biblioteca</label>
+    <input id="library-search" type="search" placeholder="Ej. Galicia, Matemáticas II, 2025…">
+  </section>
+  <section class="library-feature" id="library-feature">
+    <div><h2>Archivo de Selectividad</h2><p>Más de 20.000 exámenes en PDF según Exámenes de PAU, el archivo externo que enlazamos.</p></div>
+    <a class="cta" href="https://www.examenesdepau.com/">Abrir archivo ↗</a>
+  </section>
+  <p id="library-status" role="status"></p>
+  <div id="library-results"></div>
+  <section class="library-study"><h2>Estudia un examen con tu tutor</h2><p>Descarga el PDF desde el archivo, abre el chat de una tarea y adjúntalo para pedir pistas o revisar tus respuestas.</p><a href="calendario.html">Ir a mi calendario ↗</a></section>
+</main>
+</body></html>

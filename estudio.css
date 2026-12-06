@@ -213,22 +213,3 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .page-curl {
   background:linear-gradient(175deg,transparent 20%,#68532114 38%,#fffdf5a8 50%,#60451b32 62%,transparent 82%);
 }
-
-#pau-practice {
-  width:min(92vw,570px);
-  max-height:90dvh;
-  overflow:auto;
-  padding:clamp(18px,4vw,32px);
-  border:1px solid #dedacc;
-  border-radius:24px;
-  background:#fffdf5;
-}
-#pau-practice::backdrop {background:#29252099}
-#pau-practice label {display:grid;gap:6px;margin-block:14px;font-weight:650}
-#pau-practice :is(select,textarea) {width:100%;padding:10px;border:1px solid #cdc6b6;border-radius:10px;font:inherit}
-#pau-practice details {margin-block:12px}
-#pau-practice summary {cursor:pointer;font-weight:700}
-.pau-close {float:right}
-.pau-close button {min-width:36px;min-height:36px;font-size:1.35rem}
-.pau-question {padding:14px;border-radius:14px;background:#efeaf6}
-.pau-actions {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
