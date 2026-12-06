@@ -8,7 +8,7 @@ export const node = (tag, text, cls) => {
 export const key = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const monthName = d => d.toLocaleDateString('es-ES',{month:'long',year:'numeric'}).replace(' de ',' ');
 export const firstOf = (d,offset=0) => new Date(d.getFullYear(),d.getMonth()+offset,1,12);
-export function renderMonth(grid,month,tasks,{renderTask,selectDay,selected,weekStart=1}={}){
+export function renderMonth(grid,month,tasks,{renderTask,selectDay,addDay,selected,weekStart=1}={}){
   const first=firstOf(month);
   const offset=(first.getDay()-weekStart+7)%7;
   const length=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
@@ -35,7 +35,18 @@ export function renderMonth(grid,month,tasks,{renderTask,selectDay,selected,week
       num.onclick=()=>selectDay(dateKey);
       cell.onclick=e=>{if(e.target!==num&&!e.target.closest('.event')&&matchMedia('(max-width:640px)').matches)selectDay(dateKey);};
     }
-    cell.append(num);
+    if(addDay){
+      const header=node('div',undefined,'monthday-header');
+      const add=node('button','+','day-add');
+      add.type='button';
+      add.setAttribute('aria-label','Añadir tarea el '+label);
+      add.title='Añadir tarea';
+      add.onclick=event=>{event.stopPropagation();addDay(dateKey);};
+      header.append(num,add);
+      cell.append(header);
+    }else{
+      cell.append(num);
+    }
     const dots=node('div',undefined,'dots');
     for(const t of entries){
       const event=node('article',undefined,'event'+(t.done?' done':''));

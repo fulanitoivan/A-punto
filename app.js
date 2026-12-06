@@ -26,7 +26,7 @@ async function showCheckoutStatus() {
 
 void showCheckoutStatus();
 
-import {node,key,monthName,firstOf,renderMonth} from './mes.js';
+import {node,key,monthName,firstOf,renderMonth} from './mes.js?v=day-add';
 const $=selector=>document.querySelector(selector);
 let month=firstOf(new Date());
 let selected=key(new Date());
@@ -151,7 +151,7 @@ function selectDay(date){
 function render(){
   updateProgress();
   $('#period').textContent=monthName(month);
-  renderMonth($('#month'),month,tasks,{renderTask,selectDay,selected,weekStart:state.user.week_start});
+  renderMonth($('#month'),month,tasks,{renderTask,selectDay,addDay:addTask,selected,weekStart:state.user.week_start});
   displayDay();
 }
 const drafts=new Map();

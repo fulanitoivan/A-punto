@@ -61,3 +61,37 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
   color: #68351b;
   line-height: 1.5;
 }
+
+.monthday-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.monthday-header .daynum { width: auto; }
+.monthday-header .day-add {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #e8eada;
+  color: #344735;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.monthday-header .day-add:hover,
+.monthday-header .day-add:focus-visible { background: #465a47; color: white; }
+@media (hover: hover) and (pointer: fine) {
+  .monthday-header .day-add { opacity: 0; }
+  .monthday:hover .day-add,
+  .monthday:focus-within .day-add { opacity: 1; }
+}
+@media (max-width: 640px) {
+  .monthday-header .daynum { min-width: 16px; padding-inline: 1px; }
+  .monthday-header .day-add { width: 24px; height: 24px; }
+}
