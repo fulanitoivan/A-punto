@@ -29,8 +29,8 @@ DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.s
 PUBLIC = {"index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
-MESSAGE_LIMITS = {"free": 8, "normal": 32, "plus": 64}
-MONTHLY_MESSAGE_LIMITS = {"free": 96, "normal": 480, "plus": 960}
+MESSAGE_LIMITS = {"free": 9, "normal": 32, "plus": 72}
+MONTHLY_MESSAGE_LIMITS = {"free": 108, "normal": 480, "plus": 1080}
 GLOBAL_DAILY_LIMIT = 200
 GLOBAL_MONTHLY_LIMIT = 3000
 PLAN_PRICES = {"normal": 399, "plus": 799}
