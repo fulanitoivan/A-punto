@@ -63,10 +63,20 @@ document.querySelector('#close-coming').addEventListener('click',()=>dialog.clos
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
 
 for (const control of document.querySelectorAll('.fabric-plan')) {
-  control.addEventListener('pointermove', event => {
+  function trackPointer(event) {
+    if (event.pointerType === 'touch') return;
     const rect = control.getBoundingClientRect();
-    const position = (event.clientX - rect.left) / rect.width;
-    control.style.setProperty('--light', position * 100 + '%');
-    control.style.setProperty('--tilt', (position - .5) * 7 + 'deg');
-  });
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    control.style.setProperty('--pointer-x', x * 100 + '%');
+    control.style.setProperty('--pointer-y', y * 100 + '%');
+    control.style.setProperty('--stretch-x', 1 + .055 * Math.abs(2 * x - 1));
+    control.style.setProperty('--stretch-y', 1 + .12 * Math.abs(2 * y - 1));
+    control.classList.add('tracking');
+  }
+  control.addEventListener('pointerenter', trackPointer);
+  control.addEventListener('pointermove', trackPointer);
+  for (const type of ['pointerleave', 'pointercancel']) {
+    control.addEventListener(type, () => control.classList.remove('tracking'));
+  }
 }
