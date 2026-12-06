@@ -496,7 +496,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400,"La fecha de actividad no es válida.")
             if visit_day.isoformat()!=day_value or abs((visit_day-date.today()).days)>1:
                 raise Problem(400,"La fecha de actividad no es válida.")
-            db.execute("INSERT OR IGNORE INTO study_days(owner,day) VALUES(?,?)",(uid,day_value))
+            new_day = db.execute("INSERT OR IGNORE INTO study_days(owner,day) VALUES(?,?)",(uid,day_value)).rowcount == 1
             active_days={row[0] for row in db.execute("SELECT day FROM study_days WHERE owner=?",(uid,))}
             streak=0
             cursor=visit_day
@@ -504,7 +504,7 @@ class Handler(BaseHTTPRequestHandler):
                 streak+=1
                 cursor-=timedelta(days=1)
             week=[(visit_day-timedelta(days=offset)).isoformat() for offset in range(6,-1,-1)]
-            return {"day":day_value,"streak":streak,"week":[{"day":value,"active":value in active_days} for value in week]},None
+            return {"day":day_value,"new_day":new_day,"streak":streak,"week":[{"day":value,"active":value in active_days} for value in week]},None
         if path == "/api/logout":
             db.execute("DELETE FROM sessions WHERE digest=?",(digest(self.token()),))
             return {}, ""

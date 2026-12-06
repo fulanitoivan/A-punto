@@ -391,6 +391,30 @@ $('#sendform').onsubmit=async e=>{
 };
 render();
 syncChatRoute();
+const streakDialog=$('#streak-show');
+function showStreak(){
+  const days=state.study_day?.streak||0;
+  $('#streak-heading').textContent=days===1?'1 día de racha':`${days} días de racha`;
+  streakDialog.showModal();
+  import('./assets/streak-flame.js').then(({playFlame})=>playFlame(streakDialog)).catch(()=>{});
+}
+$('#streak-badge').onclick=showStreak;
+if(state.study_day?.new_day && !conversation.open)showStreak();
+
+const calendarMenu=$('.calendar-menu');
+calendarMenu.querySelector('summary').addEventListener('click',event=>{
+  if(!calendarMenu.open || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  event.preventDefault();
+  if(calendarMenu.classList.contains('closing'))return;
+  calendarMenu.classList.add('closing');
+  const panel=calendarMenu.querySelector('nav');
+  panel.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-13px)'}],
+    {duration:190,easing:'ease-in',fill:'forwards'}).finished.then(()=>{
+      calendarMenu.open=false;
+      calendarMenu.classList.remove('closing');
+      panel.getAnimations().forEach(animation=>animation.cancel());
+    });
+});
 
 $('#message').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
