@@ -1,0 +1,12 @@
+.notes {max-width:780px;padding-block:clamp(35px,8vw,85px)}
+.notes h1 {font-size:clamp(3rem,9vw,6.6rem);line-height:1;letter-spacing:-.08em}
+.notes h1 span {color:#dc3d32}
+.notes form,.notes section {margin-top:24px}
+.notes fieldset,.notes details {margin:0 0 16px;padding:18px;border:1px solid #dcd5c7;border-radius:16px;background:#fffdf6}
+.notes legend,.notes summary {font-weight:750}
+.notes label {display:block;margin:10px 0}
+.notes :is(select,input:not([type=checkbox])) {display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #dcd5c7;border-radius:8px;font:inherit}
+.notes progress {display:block;margin-top:12px}
+.notes progress[hidden] {display:none}
+.notes summary {cursor:pointer;overflow-wrap:anywhere}
+.notes details :is(p,h3) {margin-top:12px;line-height:1.55;overflow-wrap:anywhere}
