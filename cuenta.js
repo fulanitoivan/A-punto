@@ -56,10 +56,4 @@ reveal.onclick = () => {
   password.focus();
 };
 document.body.classList.toggle('returning', login);
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const stage = $('.studio');
-  document.addEventListener('pointermove', event => {
-    stage.style.setProperty('--look', (event.clientX / innerWidth - .5) * 8 + 'px');
-    stage.style.setProperty('--lift', (event.clientY / innerHeight - .5) * 6 + 'px');
-  });
-}
+import('./assets/personajes.js').then(({ mount }) => mount($('.cast')));
