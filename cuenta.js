@@ -20,7 +20,7 @@ function validate(input){
   input.setAttribute('aria-invalid',String(!valid));
   if(input===email)$('#email-note').textContent=valid?'':'Revisa tu dirección de correo.';
   else{
-    $('#password-hint').hidden=login&&valid;
+    $('#password-hint').hidden=valid;
     $('#password-hint').textContent='Escribe tu contraseña.';
   }
   return valid;
@@ -46,3 +46,20 @@ form.onsubmit=async e=>{
   }catch{$('#auth-error').textContent='No se pudo conectar con A Punto. Vuelve a intentarlo.';}
   finally{$('#auth-submit').disabled=false;}
 };
+
+const reveal = $('#show-pass');
+reveal.onclick = () => {
+  const visible = password.type === 'password';
+  password.type = visible ? 'text' : 'password';
+  reveal.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  reveal.classList.toggle('visible', visible);
+  password.focus();
+};
+document.body.classList.toggle('returning', login);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const stage = $('.studio');
+  document.addEventListener('pointermove', event => {
+    stage.style.setProperty('--look', (event.clientX / innerWidth - .5) * 8 + 'px');
+    stage.style.setProperty('--lift', (event.clientY / innerHeight - .5) * 6 + 'px');
+  });
+}

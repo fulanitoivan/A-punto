@@ -1,6 +1,91 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Crear cuenta · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="estudio.css"><script type="module" src="cuenta.js?v=2"></script></head>
-<body class="auth-page"><header class="appheader"><div class="app-width"><a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a><a class="back" href="index.html">Portada</a></div></header>
-<main class="auth-main"><section class="auth-card" aria-labelledby="auth-title"><div class="binding" aria-hidden="true"></div><p class="kicker"><span class="dot"></span>Tu espacio de estudio</p><h1 id="auth-title">Crear cuenta</h1><p id="auth-intro">Empieza con un calendario privado para tus tareas.</p>
-<form id="auth-form" novalidate><label>Correo electrónico<input type="email" name="email" aria-describedby="email-note" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label><small id="email-note" class="field-note" aria-live="polite"></small><label>Contraseña<input type="password" name="password" autocomplete="new-password" maxlength="256" aria-describedby="password-hint" required></label><small id="password-hint">Escribe tu contraseña.</small><p id="auth-error" role="alert"></p><button class="cta" id="auth-submit">Crear mi cuenta</button></form>
-<p class="auth-switch"><span id="switch-copy">¿Ya tienes cuenta?</span> <a id="switch-auth" href="registro.html?modo=entrar">Iniciar sesión</a></p></section></main></body></html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crear cuenta · A Punto</title>
+    <link rel="icon" href="assets/punto.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="estudio.css" />
+    <link rel="stylesheet" href="assets/acceso.css" />
+    <script type="module" src="cuenta.js?v=3"></script>
+  </head>
+  <body class="auth-page">
+    <header>
+      <a class="brand" href="index.html"
+        ><img src="assets/punto.svg" alt="" />A Punto</a
+      ><a class="back" href="index.html">↖ Portada</a>
+    </header>
+    <main class="auth-main">
+      <div class="studio" aria-hidden="true">
+        <div class="cast">
+          <div class="spark">✦</div>
+          <div class="spark mini">✦</div>
+          <div class="ground"></div>
+          <div class="volume lower"></div>
+          <div class="volume upper"></div>
+          <div class="buddy">
+            <i></i><i></i><i></i>
+            <div class="face"><b></b><b></b><em></em></div>
+          </div>
+          <div class="pencil">
+            <div class="face"><b></b><b></b><em></em></div>
+          </div>
+        </div>
+      </div>
+      <section class="auth-card" aria-labelledby="auth-title">
+        <h1 id="auth-title">Crear cuenta</h1>
+        <p id="auth-intro">
+          Empieza con un calendario privado para tus tareas.
+        </p>
+        <form id="auth-form" novalidate>
+          <label
+            >Correo electrónico<input
+              type="email"
+              name="email"
+              aria-describedby="email-note"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+              required /></label
+          ><small id="email-note" class="field-note" aria-live="polite"></small
+          ><label
+            >Contraseña<span class="secret"
+              ><input
+                type="password"
+                name="password"
+                autocomplete="new-password"
+                maxlength="256"
+                aria-describedby="password-hint"
+                required /><button
+                type="button"
+                id="show-pass"
+                aria-label="Mostrar contraseña"
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path class="slash" d="M3 3L21 21" />
+                </svg></button></span></label
+          ><small id="password-hint" hidden>Escribe tu contraseña.</small>
+          <p id="auth-error" role="alert"></p>
+          <button class="cta" id="auth-submit">Crear mi cuenta</button>
+        </form>
+        <p class="auth-switch">
+          <span id="switch-copy">¿Ya tienes cuenta?</span>
+          <a id="switch-auth" href="registro.html?modo=entrar"
+            >Iniciar sesión</a
+          >
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
