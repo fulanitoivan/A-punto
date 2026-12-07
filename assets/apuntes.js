@@ -1,6 +1,15 @@
 const root = document.querySelector("main"),
   input = document.querySelector("#upload");
-let state, file, category, depth, subject, outputs, format, voice;
+let state, file, category, depth, subject, outputs, format, voice, language;
+const languages = {
+  auto: "Detectar automáticamente",
+  es: "Español",
+  ca: "Català",
+  en: "English",
+  fr: "Français",
+  gl: "Galego",
+  eu: "Euskara",
+};
 const names = { summary: "Apuntes", cards: "Tarjetas", quiz: "Test" };
 function el(parent, tag, text = "", cls = "") {
   const n = document.createElement(tag);
@@ -43,16 +52,18 @@ function book(parent, label, i) {
 function home() {
   input.value = "";
   const box = page("Biblioteca privada", "Mis apuntes.");
+  const exhausted = state.used >= state.limit;
   const drop = btn(box, "", () => input.click(), "drop");
+  drop.disabled = exhausted;
   book(drop, "✱", 0);
   const copy = el(drop, "span");
   el(copy, "b", "Sube apuntes o fotos");
-  el(copy, "small", "PDF, JPG, PNG o WebP · Hasta 20 MB");
+  el(copy, "small", "PDF, JPG, PNG o WebP · Hasta 25 MB");
   el(drop, "span", "＋ Subir", "cta");
   drop.ondragover = (e) => e.preventDefault();
   drop.ondrop = (e) => {
     e.preventDefault();
-    choose(e.dataTransfer.files[0]);
+    if (!exhausted) choose(e.dataTransfer.files[0]);
   };
   el(
     box,
@@ -61,7 +72,20 @@ function home() {
       state.limit +
       " generaciones al día con tu plan. Crear consume créditos del tutor. Repasar es gratis.",
   );
-  el(box, "p", "", "error").id = "warning";
+  const warning = el(
+    box,
+    "p",
+    exhausted
+      ? "Has usado todos tus repasos de hoy. Podrás subir otro archivo mañana."
+      : "Te quedan " +
+          (state.limit - state.used) +
+          " de " +
+          state.limit +
+          " generaciones hoy.",
+    exhausted ? "error" : "",
+  );
+  warning.id = "warning";
+  if (exhausted) box.insertBefore(warning, drop);
   if (state.packs.length) el(box, "h2", "Seguir estudiando");
   const shelf = el(box, "div", "", "grid");
   state.packs.forEach((p, i) => {
@@ -76,13 +100,13 @@ function choose(f) {
   if (!f) return;
   if (
     !f.size ||
-    f.size > 20000000 ||
+    f.size > 25000000 ||
     !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(
       f.type,
     )
   ) {
     document.querySelector("#warning").textContent =
-      "Selecciona un PDF o una imagen compatible de hasta 20 MB.";
+      "Selecciona un PDF o una imagen compatible de hasta 25 MB.";
     input.value = "";
     return;
   }
@@ -93,6 +117,7 @@ function choose(f) {
   subject = "";
   format = "Leer";
   voice = null;
+  language = "auto";
   types();
 }
 function step(n, title, back) {
@@ -146,6 +171,16 @@ function formats() {
     },
     (v) => format === v,
   );
+  const label = el(box, "label", "Idioma del documento");
+  const languageSelect = el(label, "select");
+  for (const [code, name] of Object.entries(languages))
+    languageSelect.add(new Option(name, code));
+  languageSelect.value = language;
+  languageSelect.onchange = () => {
+    language = languageSelect.value;
+    voice = null;
+    formats();
+  };
   if (format === "Escuchar") {
     const synth = window.speechSynthesis;
     if (!synth) {
@@ -155,8 +190,12 @@ function formats() {
     const select = el(box, "select");
     select.setAttribute("aria-label", "Voz");
     function fill() {
-      select.replaceChildren(new Option("Voz del sistema", ""));
-      for (const v of synth.getVoices())
+      select.replaceChildren(new Option("Voz automática para el idioma", ""));
+      for (const v of synth
+        .getVoices()
+        .filter(
+          (v) => language !== "auto" && v.lang.split("-")[0] === language,
+        ))
         select.add(new Option(v.name + " · " + v.lang, v.voiceURI));
       select.value = voice || "";
     }
@@ -285,12 +324,14 @@ async function generate() {
         category,
         depth,
         subject,
+        language,
         outputs: [...outputs],
       }),
     });
     const p = await res.json();
     if (!res.ok || p.error)
       throw Error(p.error || "No se pudo generar el repaso.");
+    state.used += 1;
     state.packs.unshift(p);
     openPack(p, format);
   } catch (e) {
@@ -322,6 +363,23 @@ function openPack(p, mode = "Leer") {
       el(box, line.startsWith("#") ? "h3" : "p", line.replace(/^#+|\*\*/g, ""));
     return;
   }
+  let playbackLanguage =
+    typeof data.language === "string" && /^[a-z]{2}$/i.test(data.language)
+      ? data.language.toLowerCase()
+      : document.documentElement.lang;
+  function playbackSelector(parent) {
+    const label = el(parent, "label", "Idioma de narración");
+    const selector = el(label, "select");
+    for (const [code, name] of Object.entries(languages)) {
+      if (code !== "auto") selector.add(new Option(name, code));
+    }
+    if (!languages[playbackLanguage])
+      selector.add(new Option(playbackLanguage, playbackLanguage));
+    selector.value = playbackLanguage;
+    selector.onchange = () => {
+      playbackLanguage = selector.value;
+    };
+  }
   const menu = () => openPack(p);
   function read(i = 0, audio = false) {
     const rows = data.summary,
@@ -348,8 +406,15 @@ function openPack(p, mode = "Leer") {
         const u = new SpeechSynthesisUtterance(
           [t.title, t.body, t.key].join(". "),
         );
-        u.voice = synth.getVoices().find((v) => v.voiceURI === voice) || null;
-        u.lang = u.voice?.lang || "es-ES";
+        const lang = playbackLanguage;
+        const matchingVoices = synth
+          .getVoices()
+          .filter((v) => v.lang.split("-")[0] === lang);
+        u.voice =
+          matchingVoices.find((v) => v.voiceURI === voice) ||
+          matchingVoices[0] ||
+          null;
+        u.lang = u.voice?.lang || lang;
         play.textContent = "■ Detener";
         u.onend = () => {
           play.textContent = "▶ Escuchar";
@@ -475,6 +540,7 @@ function openPack(p, mode = "Leer") {
   const box = page(data.subject, p.title, home),
     row = el(box, "div", "", "row");
   if (data.summary) {
+    if (window.speechSynthesis) playbackSelector(row);
     btn(row, "Diapositivas", () => read());
     if (window.speechSynthesis) btn(row, "Escuchar", () => read(0, true));
   }
@@ -495,6 +561,7 @@ fetch("/api/notes")
       return location.replace("registro.html?modo=entrar");
     if (!res.ok) throw Error();
     state = await res.json();
+    state.used ??= 0;
     home();
   })
   .catch(() => {
