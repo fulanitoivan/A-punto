@@ -1,10 +1,25 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mis apuntes · A Punto</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="assets/apuntes.css"><script type="module" src="assets/apuntes.js"></script></head>
-<body><header><a class="brand" href="calendario.html"><img src="assets/punto.svg" alt="">A Punto</a><a href="calendario.html">Mi calendario ↗</a></header>
-<main class="wrap notes"><h1>Mis apuntes<span>.</span></h1><p id="notes-limit"></p>
-<form id="notes-form">
-<fieldset><legend>1 · Elige el documento</legend><label>PDF o foto<input required name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><label>Tipo<select name="category"><option>Apuntes</option><option>Examen</option><option>Ejercicios</option><option>Diapositivas</option><option>Prácticas</option><option>Libro o manual</option><option>Artículo</option><option>Otro</option></select></label></fieldset>
-<fieldset><legend>2 · Configura el repaso</legend><label>Asignatura<input required name="subject" maxlength="80" placeholder="Ej. Historia de España"></label><label>Profundidad<select name="depth"><option>Solo el documento</option><option>Bien explicado</option><option>Ampliado con ejemplos</option></select></label></fieldset>
-<fieldset><legend>3 · Elige los materiales</legend><label><input type="checkbox" name="outputs" value="summary" checked> Resumen por temas</label><label><input type="checkbox" name="outputs" value="quiz" checked> Test con soluciones</label><label><input type="checkbox" name="outputs" value="cards" checked> Tarjetas de repaso</label></fieldset>
-<button class="cta">Subir y generar</button><progress hidden aria-label="Generando repaso"></progress><p id="notes-status" role="status"></p></form>
-<section><h2>Mis repasos guardados</h2><div id="notes-list"></div></section>
-</main></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mis apuntes · A Punto</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="assets/apuntes.css" />
+    <script type="module" src="assets/apuntes.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="calendario.html"
+        ><img src="assets/punto.svg" alt="" />A Punto</a
+      ><a href="calendario.html">Mi calendario ↗</a>
+    </header>
+    <main tabindex="-1">Cargando tus apuntes…</main>
+    <input
+      hidden
+      id="upload"
+      type="file"
+      accept="application/pdf,image/jpeg,image/png,image/webp"
+    />
+  </body>
+</html>
