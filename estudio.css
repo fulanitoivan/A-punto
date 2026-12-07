@@ -213,3 +213,8 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .page-curl {
   background:linear-gradient(175deg,transparent 20%,#68532114 38%,#fffdf5a8 50%,#60451b32 62%,transparent 82%);
 }
+
+.notes-kit {padding:8px 12px;margin-bottom:8px;background:#eee8f5;border-radius:12px}
+.notes-kit summary {cursor:pointer;font-weight:700}
+.notes-kit p {margin:8px 0;font-size:.85rem}
+.notes-kit button {padding:7px 10px;margin-bottom:4px;border-radius:8px;background:#fff;color:#332840;font-weight:650}

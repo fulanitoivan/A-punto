@@ -31,6 +31,7 @@ PUBLIC = {"biblioteca.html", "index.html", "registro.html", "calendario.html", "
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
 MONTHLY_MESSAGE_LIMITS = {"free": 108, "normal": 540, "plus": 1080}
+NOTES_DAILY_LIMITS = {"free": 1, "normal": 3, "plus": 6}
 GLOBAL_DAILY_LIMIT = 200
 GLOBAL_MONTHLY_LIMIT = 3000
 PLAN_PRICES = {"normal": 399, "plus": 799}
@@ -69,6 +70,9 @@ def initialize():
             task TEXT PRIMARY KEY REFERENCES tasks, question TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS study_days(
             owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, PRIMARY KEY(owner,day));
+        CREATE TABLE IF NOT EXISTS notes_usage(
+            owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, used INTEGER NOT NULL,
+            PRIMARY KEY(owner,day));
         CREATE TABLE IF NOT EXISTS chat_usage(
             owner INTEGER NOT NULL REFERENCES users, day TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(owner,day));
@@ -614,6 +618,14 @@ class Handler(BaseHTTPRequestHandler):
                 attachment_cost = 1 + len(attachment["bytes"]) // (
                     8000 if attachment["mime"].startswith("text/") else 500_000
                 )
+            notes = data.get("mode") == "notes"
+            if notes:
+                if not attachment or file_mime not in ("application/pdf","image/jpeg","image/png","image/webp"):
+                    raise Problem(400,"Adjunta un PDF o una foto para preparar el repaso.")
+                notes_limit = NOTES_DAILY_LIMITS.get(current_user["plan"], NOTES_DAILY_LIMITS["free"])
+                notes_row = db.execute("SELECT used FROM notes_usage WHERE owner=? AND day=?", (uid,usage_day)).fetchone()
+                if notes_row and notes_row["used"] >= notes_limit:
+                    raise Problem(429,f"Has usado tus {notes_limit} repasos de apuntes de hoy. Se renuevan mañana.")
             cost = min(5, 1 + text_cost + attachment_cost)
             count_row=db.execute("SELECT used FROM chat_usage WHERE owner=? AND day=?",(uid,usage_day)).fetchone()
             month_row=db.execute("SELECT used FROM chat_monthly_usage WHERE owner=? AND month=?",(uid,usage_month)).fetchone()
@@ -639,6 +651,8 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("INSERT INTO chat_monthly_usage(owner,month,used) VALUES(?,?,?) ON CONFLICT(owner,month) DO UPDATE SET used=used+excluded.used",(uid,usage_month,cost))
             db.execute("INSERT INTO service_daily_usage(day,used) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET used=used+excluded.used",(usage_day,cost))
             db.execute("INSERT INTO service_monthly_usage(month,used) VALUES(?,?) ON CONFLICT(month) DO UPDATE SET used=used+excluded.used",(usage_month,cost))
+            if notes:
+                db.execute("INSERT INTO notes_usage VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1", (uid,usage_day))
             db.execute("INSERT INTO pending_questions(task,question) VALUES(?,?)",(tid,stored_question))
             db.commit()
             history=[]
@@ -650,7 +664,15 @@ class Handler(BaseHTTPRequestHandler):
                 history.extend([["user",message["question"],old_encoded,old_mime,None,old_text],
                                 ["assistant",message["answer"],None,None,None,None]])
             try:
-                answer=lesson_answer(current_user,task,stored_question,history,attachment)
+                prompt = stored_question
+                if notes:
+                    prompt = (
+                        "Prepara material de repaso basado únicamente en el PDF o la foto adjunta. "
+                        "Escribe cuatro secciones Markdown: ## Resumen, ## Test, ## Soluciones del test y ## Tarjetas de repaso. "
+                        "Incluye 5 preguntas numeradas, sus soluciones en la sección separada y 6 tarjetas con pregunta y respuesta. "
+                        "Si el archivo es ilegible, indica qué falta y evita inventar contenido."
+                    )
+                answer=lesson_answer(current_user,task,prompt,[] if notes else history,attachment)
                 db.execute("BEGIN IMMEDIATE")
                 pending=db.execute("SELECT question FROM pending_questions WHERE task=?",(tid,)).fetchone()
                 if pending is None or pending["question"]!=stored_question:
@@ -666,6 +688,8 @@ class Handler(BaseHTTPRequestHandler):
             except Problem as error:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
+                if notes:
+                    db.execute("UPDATE notes_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?", (uid,usage_day))
                 db.execute("UPDATE chat_usage SET used=MAX(0,used-?) WHERE owner=? AND day=?",(cost,uid,usage_day))
                 db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-?) WHERE owner=? AND month=?",(cost,uid,usage_month))
                 db.execute("UPDATE service_daily_usage SET used=MAX(0,used-?) WHERE day=?",(cost,usage_day))
@@ -678,6 +702,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
+                if notes:
+                    db.execute("UPDATE notes_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?", (uid,usage_day))
                 db.execute("UPDATE chat_usage SET used=MAX(0,used-?) WHERE owner=? AND day=?",(cost,uid,usage_day))
                 db.execute("UPDATE chat_monthly_usage SET used=MAX(0,used-?) WHERE owner=? AND month=?",(cost,uid,usage_month))
                 db.execute("UPDATE service_daily_usage SET used=MAX(0,used-?) WHERE day=?",(cost,usage_day))

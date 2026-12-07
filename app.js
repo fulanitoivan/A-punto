@@ -413,7 +413,7 @@ function makeChatLine(role,text,file){
   if(text)line.append(node('p',text,'bubble '+role));
   return line;
 }
-async function send(message,file=selectedFile){
+async function send(message,file=selectedFile,mode){
   const task=tasks.find(t=>t.id===activeId),question=message.trim();
   if(!task||(!question&&!file))return false;
   const taskId=task.id,scroll=$('.study-scroll'),button=$('#sendform button'),field=$('#message');
@@ -428,7 +428,7 @@ async function send(message,file=selectedFile){
   const author=node('small',undefined,'chat-author'),logo=node('img');logo.src='assets/punto.svg';logo.alt='';author.append(logo,document.createTextNode('A Punto'));
   thinking.append(author,node('p','Pensando…','bubble assistant'));$('#messages').append(thinking);scroll.scrollTop=scroll.scrollHeight;
   let failure='';
-  const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name},message=>{failure=message;});
+  const result=await request('ask',{id:taskId,question,mode,file:file?.data,file_mime:file?.mime,file_name:file?.name},message=>{failure=message;});
   thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
   if(!result){
     const index=task.history.indexOf(userEntry);
@@ -549,4 +549,30 @@ $('#preferences').onsubmit=async e=>{
   displayAlias();render();
   if($('#conversation').open)renderChat();
   $('#profile-status').textContent='Ajustes guardados.';
+};
+
+$('#rail-notes').onclick=async () => {
+  const button = $('#rail-notes');
+  button.disabled = true;
+  try {
+    let task = tasks.find(item => item.title === 'Repaso de apuntes' && item.kind === 'Estudio');
+    if (!task) {
+      task = await request('tasks', {title:'Repaso de apuntes',kind:'Estudio',date:key(new Date()),time:''});
+      if (!task) return;
+      tasks.push(task);
+      render();
+    }
+    openTaskChat(task.id);
+    $('.notes-kit').open = true;
+    $('#notes-upload').scrollIntoView({block:'nearest'});
+  } finally { button.disabled = false; }
+};
+$('#notes-upload').onclick=()=>fileInput.click();
+$('#notes-generate').onclick=()=>{
+  if (!selectedFile || !/^(application\/pdf|image\/)/.test(selectedFile.mime)) {
+    chatErrors.set(activeId,'Adjunta un PDF o una foto para generar el repaso.');
+    renderChat();
+    return;
+  }
+  void send('Prepara un resumen, un test y tarjetas de estos apuntes.',selectedFile,'notes');
 };
