@@ -1,0 +1,288 @@
+import { mixer } from "./ambiente.js";
+const $ = (s) => document.querySelector(s),
+  root = $("#content"),
+  status = $("#status"),
+  page = document.body.dataset.page;
+let state;
+function el(parent, tag, text = "", cls = "") {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text;
+  parent.append(e);
+  return e;
+}
+function link(parent, label, url) {
+  const a = el(parent, "a", label, "pill");
+  a.href = url;
+  return a;
+}
+function button(parent, label, action) {
+  const b = el(parent, "button", label, "pill");
+  b.type = "button";
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await action();
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+async function api(path, body) {
+  const r = await fetch(
+    "/api/" + path,
+    body
+      ? {
+          method: "POST",
+          headers: {
+            "X-A-Punto": "1",
+            "X-Cuenta": String(state.uid),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        }
+      : {},
+  );
+  if (r.status === 401) location.replace("registro.html?modo=entrar");
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error || "Vuelve a intentarlo.");
+  return result;
+}
+function card(title, detail) {
+  const row = el(root, "article");
+  const copy = el(row, "div");
+  el(copy, "h2", title);
+  el(copy, "p", detail);
+  return row;
+}
+function goals() {
+  const done = state.counts.filter((v, i) => v >= state.targets[i]).length;
+  $("#subtitle").textContent =
+    done + " de 3 objetivos · " + done * 10 + " XP hoy";
+  const labels = ["Concentración", "Entrega un examen", "Repasa tus fallos"];
+  const urls = [
+    "calendario.html?foco=1",
+    "examen.html",
+    "progreso.html#fallos",
+  ];
+  labels.forEach((label, i) => {
+    const n = state.counts[i],
+      goal = state.targets[i];
+    const row = card(
+      label,
+      i === 0
+        ? Math.floor(n / 60) + " de 15 minutos"
+        : n + " de " + goal + (i === 2 ? " aciertos" : " entregados"),
+    );
+    const bar = el(row.firstChild, "progress");
+    bar.max = goal;
+    bar.value = n;
+    bar.setAttribute("aria-label", label);
+    if (n >= goal) {
+      row.classList.add("done");
+      el(row, "b", "✓ +10 XP");
+    } else link(row, "Empezar ↗", urls[i]);
+  });
+  link(root, "Ver mi nivel · " + state.xp + " XP", "progreso.html");
+}
+function form(fields, label, submit) {
+  const f = el(root, "form");
+  f.innerHTML = fields;
+  const b = el(f, "button", label, "cta");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    b.disabled = true;
+    try {
+      await submit(Object.fromEntries(new FormData(f)));
+      await load();
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return f;
+}
+function subjects() {
+  $("#subtitle").textContent =
+    "Organiza tus tareas, apuntes y exámenes en carpetas.";
+  form(
+    '<input name="name" aria-label="Asignatura" maxlength="48" placeholder="Nombre de la asignatura" required>',
+    "Crear carpeta",
+    (d) => api("subject", d),
+  );
+  const items = [
+    ...state.tasks.map((t) => ({ ...t, type: "task" })),
+    ...state.packs.map((p) => ({ ...p, type: "pack" })),
+  ];
+  const folders = el(root, "div", "", "folders"),
+    list = el(root, "div");
+  let selected = state.subjects.includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "";
+  function draw() {
+    folders.replaceChildren();
+    list.replaceChildren();
+    const owner = (t) =>
+      state.links[t.type + t.id] ??
+      (state.subjects.includes(t.subject) ? t.subject : "");
+    for (const name of ["", ...state.subjects]) {
+      const matches = items.filter((t) => owner(t) === name);
+      const b = button(folders, name || "Sin clasificar", () => {
+        selected = name;
+        draw();
+      });
+      b.setAttribute("aria-pressed", selected === name);
+      el(
+        b,
+        "small",
+        matches.length +
+          " materiales · " +
+          Math.floor(matches.reduce((n, t) => n + (t.seconds || 0), 0) / 60) +
+          " min",
+      );
+    }
+    const current = items.filter((t) => owner(t) === selected);
+    if (!current.length)
+      el(
+        list,
+        "p",
+        selected
+          ? "Desde «Sin clasificar» puedes mover materiales a esta carpeta."
+          : "Aquí aparecerán tus tareas y materiales pendientes de clasificar.",
+      );
+    for (const t of current) {
+      const row = el(list, "article"),
+        copy = el(row, "div");
+      el(
+        copy,
+        "small",
+        t.kind ? t.kind + " · " + t.date : t.exam ? "Examen" : "Apuntes",
+      );
+      el(copy, "h2", t.title);
+      const select = el(row, "select");
+      select.setAttribute("aria-label", "Carpeta de " + t.title);
+      for (const name of ["", ...state.subjects])
+        select.add(new Option(name || "Sin clasificar", name));
+      select.value = selected;
+      select.onchange = async () => {
+        select.disabled = true;
+        try {
+          await api("link", {
+            kind: t.type,
+            item: t.id,
+            subject: select.value,
+          });
+          state.links[t.type + t.id] = select.value;
+          draw();
+        } catch (e) {
+          status.textContent = e.message;
+          select.disabled = false;
+          select.value = selected;
+        }
+      };
+      link(
+        row,
+        t.kind ? "Concentración" : "Abrir",
+        t.kind
+          ? "calendario.html?foco=" + t.id
+          : (t.exam ? "examen" : "apuntes") + ".html?material=" + t.id,
+      );
+    }
+  }
+  draw();
+}
+function countdown() {
+  $("#subtitle").textContent = "Tus próximos exámenes del calendario.";
+  const f = form(
+    '<input required maxlength="80" name="title" placeholder="Nombre del examen" aria-label="Nombre del examen"><input type="date" name="date" required aria-label="Fecha">',
+    "Añadir al calendario",
+    (d) => api("tasks", { ...d, kind: "Examen" }),
+  );
+  f.elements.date.min = state.today;
+  const upcoming = state.tasks.filter(
+    (t) => t.kind === "Examen" && !t.done && t.date >= state.today,
+  );
+  if (!upcoming.length)
+    el(root, "p", "Añade un examen para iniciar la cuenta atrás.");
+  for (const t of upcoming) {
+    const days = (Date.parse(t.date) - Date.parse(state.today)) / 86400000;
+    const row = card(
+      t.title,
+      t.date.split("-").reverse().join("/") + " " + t.time,
+    );
+    el(
+      row,
+      "strong",
+      days === 0 ? "Hoy" : days === 1 ? "Mañana" : days + " días",
+    );
+    link(row, "Estudiar", "calendario.html?foco=" + t.id);
+  }
+  link(root, "Planificar por temas ↗", "progreso.html#plan");
+}
+function island() {
+  const level = Math.min(6, 1 + Math.floor(state.xp / 100));
+  $("#subtitle").textContent =
+    "Nivel " +
+    level +
+    " · " +
+    state.xp +
+    " XP · " +
+    Math.floor(state.seconds / 60) +
+    " minutos de estudio";
+  const pieces = [
+    ["tree", "Pino", "Desde el inicio", true],
+    ["flower", "Flores", "15 minutos de concentración", state.seconds >= 900],
+    ["house", "Cabaña", "Aprueba un examen", state.passed > 0],
+    ["tower", "Faro", "Alcanza el nivel 3", level >= 3],
+  ];
+  const layout = { tree: 0, flower: 1, house: 2, tower: 3, ...state.layout };
+  const active = pieces.filter((p) => p[3]).map((p) => p[0]);
+  const controls = el(root, "div", "", "rotate");
+  let scene;
+  button(controls, "↶ Girar", () => scene?.turn(-1));
+  button(controls, "Girar ↷", () => scene?.turn(1));
+  for (const [key, name, detail, ready] of pieces) {
+    const row = card(name, detail);
+    if (ready)
+      button(row, "Mover ↻", async () => {
+        if (!scene) return;
+        const next = { ...layout };
+        do {
+          next[key] = (next[key] + 1) % 6;
+        } while (active.some((k) => k !== key && layout[k] === next[key]));
+        await api("island", { layout: next });
+        Object.assign(layout, next);
+        scene.place(layout);
+      });
+    else el(row, "b", "Por desbloquear");
+  }
+  return { level, layout, active, attach: (s) => (scene = s) };
+}
+async function load() {
+  state = await api("studio");
+  root.replaceChildren();
+  status.textContent = "";
+  let config = {};
+  if (page === "objetivos") goals();
+  if (page === "asignaturas") subjects();
+  if (page === "cuenta-atras") countdown();
+  if (page === "isla") config = island();
+  if (page === "ambiente") {
+    $("#subtitle").textContent =
+      "Combina sonidos y ajusta cada volumen. Tu mezcla se guarda en este dispositivo.";
+    mixer(el(root, "div", "", "sound"), state.uid);
+    link(root, "Abrir Concentración ↗", "calendario.html?foco=1");
+  }
+  if (!$("#art canvas"))
+    import("./escenas.js")
+      .then((m) => {
+        const scene = m.mount($("#art"), page, config);
+        config.attach?.(scene);
+      })
+      .catch(() => ($("#art").textContent = "✦"));
+}
+load().catch((e) => (status.textContent = e.message));

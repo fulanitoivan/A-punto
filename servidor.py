@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -65,6 +65,9 @@ def initialize():
             kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS focus_sessions(
             token TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(id), seconds INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS subjects(owner INTEGER,name TEXT,PRIMARY KEY(owner,name));
+        CREATE TABLE IF NOT EXISTS study_links(owner INTEGER,kind TEXT,item TEXT,subject TEXT,PRIMARY KEY(owner,kind,item));
+        CREATE TABLE IF NOT EXISTS island_layout(owner INTEGER PRIMARY KEY,layout TEXT);
         CREATE TABLE IF NOT EXISTS reviews(pack INTEGER,question INTEGER,day TEXT,
             PRIMARY KEY(pack,question,day));
         CREATE TABLE IF NOT EXISTS study_plan(task TEXT PRIMARY KEY, exam TEXT, minutes INTEGER);
@@ -289,6 +292,31 @@ def task_json(row):
     return {k: (bool(row[k]) if k == "done" else row[k]) for k in ("id","title","kind","date","time","done")}
 
 
+def study_stats(db, uid):
+    zone = ZoneInfo("Europe/Madrid")
+    today = datetime.now(zone).date().isoformat()
+    daily = defaultdict(lambda: [0, 0, 0])
+    seconds = passed = exams = reviews = 0
+    for row in db.execute("SELECT seconds,finished FROM focus_sessions JOIN tasks ON task=id WHERE owner=?", (uid,)):
+        seconds += row["seconds"]
+        if row["finished"]:
+            daily[datetime.fromtimestamp(row["finished"],zone).date().isoformat()][0] += row["seconds"]
+    for row in db.execute("SELECT started,result,answer FROM exam_grades JOIN study_packs ON pack=id WHERE owner=? AND result IS NOT NULL", (uid,)):
+        exams += 1
+        grade = json.loads(row["result"])
+        quiz = json.loads(row["answer"])["quiz"]
+        points = sum(q["correct"] == a for q,a in zip(quiz,grade["answers"]))
+        passed += int(points + sum(g["score"] for g in grade["grades"]) >= 7)
+        daily[datetime.fromtimestamp(row["started"],zone).date().isoformat()][1] += 1
+    for row in db.execute("SELECT day FROM reviews JOIN study_packs ON pack=id WHERE owner=?", (uid,)):
+        reviews += 1
+        daily[row["day"]][2] += 1
+    targets = [900,1,2]
+    bonus = sum(10 for values in daily.values() for value,target in zip(values,targets) if value>=target)
+    return dict(today=today, counts=daily[today], targets=targets, bonus=bonus, passed=passed,
+                seconds=seconds, xp=seconds//60+20*exams+5*reviews+bonus)
+
+
 class Handler(BaseHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -341,6 +369,29 @@ class Handler(BaseHTTPRequestHandler):
                     output.update({"authenticated":True,"user_id":user["id"],"plan":user["plan"]})
             except Problem: pass
             return self.result(200,output)
+        if path == "/api/studio":
+            try:
+                with closing(connect()) as db:
+                    uid=self.user(db)["id"]
+                    stats=study_stats(db,uid)
+                    stats["uid"]=uid
+                    stats["tasks"]=[dict(r) for r in db.execute("SELECT id,title,kind,date,time,done,(SELECT COALESCE(SUM(seconds),0) FROM focus_sessions WHERE task=tasks.id) AS seconds FROM tasks WHERE owner=? ORDER BY date,time",(uid,))]
+                    stats["packs"]=[]
+                    for row in db.execute("SELECT id,title,answer FROM study_packs WHERE owner=? ORDER BY id DESC",(uid,)):
+                        try:
+                            info=json.loads(row["answer"])
+                        except ValueError:
+                            info={}
+                        if not isinstance(info,dict):
+                            info={}
+                        stats["packs"].append(dict(id=str(row["id"]),title=row["title"],exam=bool(info.get("short")),subject=info.get("subject","")))
+                    stats["subjects"]=[r[0] for r in db.execute("SELECT name FROM subjects WHERE owner=? ORDER BY name",(uid,))]
+                    stats["links"]={r["kind"]+r["item"]:r["subject"] for r in db.execute("SELECT * FROM study_links WHERE owner=?",(uid,))}
+                    layout=db.execute("SELECT layout FROM island_layout WHERE owner=?",(uid,)).fetchone()
+                    stats["layout"]=json.loads(layout[0]) if layout else {}
+                    return self.result(200,stats)
+            except Problem as error:
+                return self.result(error.status,{"error":error.message})
         if path == "/api/notes":
             try:
                 with closing(connect()) as db:
@@ -521,12 +572,35 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/subject":
+            name=field(data,"name",48).strip()
+            if not name:
+                raise Problem(400,"Escribe una asignatura.")
+            db.execute("INSERT OR IGNORE INTO subjects VALUES(?,?)",(uid,name))
+            return {},None
+        if path == "/api/link":
+            kind=data.get("kind")
+            item=field(data,"item",32)
+            subject=data.get("subject")
+            table="tasks" if kind=="task" else "study_packs"
+            if kind not in ("task","pack") or not db.execute(f"SELECT 1 FROM {table} WHERE owner=? AND id=?",(uid,item)).fetchone():
+                raise Problem(404,"Material no encontrado.")
+            if subject and not db.execute("SELECT 1 FROM subjects WHERE owner=? AND name=?",(uid,subject)).fetchone():
+                raise Problem(404,"Asignatura no encontrada.")
+            db.execute("INSERT OR REPLACE INTO study_links VALUES(?,?,?,?)",(uid,kind,item,subject))
+            return {},None
+        if path == "/api/island":
+            layout=data.get("layout")
+            if not isinstance(layout,dict) or any(k not in ("tree","house","flower","tower") or type(v)!=int or not 0<=v<6 for k,v in layout.items()):
+                raise Problem(400,"Posición incorrecta.")
+            db.execute("INSERT OR REPLACE INTO island_layout VALUES(?,?)",(uid,json.dumps(layout)))
+            return {},None
         if path in ("/api/progress","/api/review","/api/plan"):
             today = datetime.now(ZoneInfo("Europe/Madrid")).date()
             if path == "/api/progress":
                 def rows(sql):
                     return [dict(row) for row in db.execute(sql,(uid,))]
-                return {"today":today.isoformat(),
+                return {"bonus":study_stats(db,uid)["bonus"],"today":today.isoformat(),
                     "sessions":rows("SELECT title,seconds,finished FROM focus_sessions f JOIN tasks t ON t.id=f.task WHERE t.owner=?"),
                     "exams":rows("SELECT id,title,answer,result,started FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND result IS NOT NULL"),
                     "reviews":rows("SELECT pack,question,day FROM reviews JOIN study_packs ON pack=id WHERE owner=?"),

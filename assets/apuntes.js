@@ -606,7 +606,8 @@ fetch("/api/notes")
     if (!res.ok) throw Error();
     state = await res.json();
     state.used = examMode ? state.exam_used || 0 : state.used || 0;
-    home();
+    const selected=state.packs.find(p=>String(p.id)===new URLSearchParams(location.search).get("material"));
+    if(selected)openPack(selected);else home();
   })
   .catch(() => {
     root.textContent = "No se pudieron cargar tus apuntes.";

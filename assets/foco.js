@@ -1,4 +1,6 @@
-export function setupFocus(tasks, request) {
+import {mixer} from "./ambiente.js";
+export function setupFocus(tasks, request,uid) {
+  const stopSound=mixer(document.querySelector("#mix"),uid);
   const panel = document.querySelector("#foco");
   const get = (id) => panel.querySelector("#" + id);
   const select = get("focus-task"),
@@ -157,6 +159,7 @@ export function setupFocus(tasks, request) {
     if (token) await save();
     if (token) return;
     if (document.fullscreenElement) await document.exitFullscreen();
+    stopSound();
     panel.close();
     document.title = originalTitle;
   };

@@ -56,7 +56,7 @@ const deskFigure=$('#desk-characters');
 if(deskFigure)deskFigure.dataset.plan=state.user.plan||'free';
 const tasks=state.tasks;
 import { setupFocus } from './assets/foco.js';
-const focusTask=setupFocus(tasks,request);
+const focusTask=setupFocus(tasks,request,state.user.id);
 state.study_day=await request('study-day',{day:key(new Date())});
 $('#profile-email').textContent=state.user.email;
 $('#logout').onclick=async()=>{if(await request('logout',{}))location.replace('registro.html?modo=entrar');};
@@ -461,6 +461,8 @@ $('#sendform').onsubmit=async e=>{
 };
 render();
 syncChatRoute();
+const focusId=new URLSearchParams(location.search).get("foco");
+if(focusId&&!conversation.open)focusTask(tasks.find(t=>t.id===focusId));
 window.finishView?.();
 const streakDialog=$('#streak-show');
 function showStreak(){

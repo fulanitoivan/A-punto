@@ -1,0 +1,232 @@
+body {
+  background:
+    radial-gradient(#dedcd0 1px, transparent 1px) 0 0/16px 16px,
+    #f9f8f2;
+  --tone: #ffe0b6;
+}
+body[data-page="isla"] {
+  --tone: #c6e8f4;
+}
+body[data-page="ambiente"] {
+  --tone: #ded3fb;
+}
+body[data-page="asignaturas"] {
+  --tone: #d2e8cc;
+}
+body[data-page="cuenta-atras"] {
+  --tone: #ffd6d0;
+}
+main {
+  width: min(92%, 1000px);
+  margin: 44px auto 80px;
+  overflow-wrap: anywhere;
+}
+#cover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 5%;
+  border-radius: 34px;
+  background:
+    radial-gradient(circle at 78% 32%, #ffffff95, transparent 39%), var(--tone);
+  box-shadow: 0 6px #28252018;
+  animation: appear 0.5s ease-out;
+}
+#cover > div:first-child {
+  width: 55%;
+}
+h1 {
+  font-size: clamp(2.6rem, 6.6vw, 5.9rem);
+  margin: 0 0 16px;
+}
+h1 span {
+  color: var(--red);
+}
+#art {
+  width: 44%;
+  aspect-ratio: 4/3;
+}
+#art canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+[data-page="isla"] #art {
+  width: 62%;
+}
+[data-page="isla"] #cover > div:first-child {
+  width: 38%;
+}
+#status {
+  margin: 26px 0;
+  color: #9e342b;
+}
+article,
+form,
+.sound,
+details {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid #dedacc;
+  background: #fffefa;
+  box-shadow: 0 5px #e4e0d4;
+  animation: appear 0.35s ease-out;
+}
+article > div {
+  flex: 1;
+  min-width: 135px;
+}
+h2 {
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  letter-spacing: -0.05em;
+  margin-bottom: 6px;
+}
+article p,
+small {
+  color: #5d5a55;
+}
+article strong {
+  font-size: 1.55rem;
+  color: #c83128;
+}
+article.done {
+  background: #e2efd9;
+}
+progress {
+  max-width: 380px;
+  margin-top: 12px;
+}
+.pill,
+main nav a,
+.sound button {
+  display: inline-flex;
+  align-items: center;
+  padding: 11px 18px;
+  font-weight: 700;
+  border-radius: 28px;
+  color: white;
+  background: #242422;
+  margin: 4px;
+  box-shadow: 0 3px #0002;
+  transition: transform 0.23s;
+}
+.pill:hover,
+main nav a:hover,
+.sound button:hover {
+  transform: translateY(-3px);
+}
+.rotate {
+  text-align: center;
+}
+.rotate .pill,
+.sound button {
+  background: #dc362d;
+}
+form input {
+  flex: 1;
+  min-width: 125px;
+}
+select {
+  max-width: 100%;
+}
+main nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 42px;
+}
+main nav a {
+  background: #edeae2;
+  color: #292722;
+}
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin: 42px 0 22px;
+}
+.folders button {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  background: #ffdc84;
+  color: #292722;
+  border-radius: 4px 16px 16px 16px;
+  padding: 22px 14px;
+  box-shadow: 0 6px #bc8e3f;
+}
+.folders button:before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 46%;
+  height: 15px;
+  border-radius: 9px 14px 0 0;
+  background: inherit;
+}
+.folders button[aria-pressed="true"] {
+  background: #dfd3fb;
+  box-shadow: 0 6px #9177c8;
+}
+.sound details {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.sound summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.sound label {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  align-items: center;
+  margin-top: 22px;
+}
+.sound input {
+  width: 100%;
+  accent-color: #ea4336;
+}
+@media (max-width: 680px) {
+  main {
+    margin-top: 24px;
+  }
+  #cover {
+    flex-direction: column-reverse;
+    padding: 16px 22px 26px;
+  }
+  #cover > div:first-child,
+  [data-page="isla"] #cover > div:first-child {
+    width: 100%;
+  }
+  #art {
+    width: 69%;
+  }
+  [data-page="isla"] #art {
+    width: 100%;
+  }
+  article,
+  form {
+    padding: 16px;
+    gap: 10px;
+  }
+  header {
+    gap: 20px;
+  }
+  main nav a {
+    font-size: 0.87rem;
+  }
+  .folders {
+    grid-template-columns: 1fr 1fr;
+  }
+  .folders button {
+    min-width: 0;
+  }
+}

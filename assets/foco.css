@@ -173,3 +173,6 @@ body:has(#foco[open]) {
   padding: 7px;
   border-radius: 12px;
 }
+#mix button,#mix summary{font-weight:680;cursor:pointer;margin-top:9px;color:#66448f}
+#mix label{display:flex;align-items:center;justify-content:space-between;max-width:310px;margin:auto}
+#mix input{accent-color:#f4483e}

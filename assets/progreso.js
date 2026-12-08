@@ -86,7 +86,7 @@ async function load() {
   const xp =
     Math.floor(state.seconds / 60) +
     20 * state.exams.length +
-    5 * state.reviews.length;
+    5 * state.reviews.length + state.bonus;
   const names = [
     "Brote",
     "Trébol",
