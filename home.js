@@ -10,7 +10,7 @@ if('IntersectionObserver' in window) {
       entry.target.classList.add('revealed');observer.unobserve(entry.target);
     }
   },{threshold:.08});
-  document.querySelectorAll('.reveal,.landscape').forEach(el=>observer.observe(el));
+  document.querySelectorAll('.reveal').forEach(el=>{if(el.getBoundingClientRect().top>=innerHeight)observer.observe(el);});
 }
 
 import {firstOf,monthName,renderMonth} from './mes.js';

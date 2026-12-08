@@ -118,6 +118,7 @@ async function load() {
       .catch(() => ($("#medal").textContent = "✦"));
   }
   render();
+  window.finishView?.();
 }
 function history() {
   add(view, "h2", "Historial de estudio");
@@ -318,4 +319,4 @@ fetch("/api/billing/config")
     uid = data.user_id;
     return load();
   })
-  .catch((e) => ($("#notice").textContent = e.message));
+  .catch((e) => ($("#notice").textContent = e.message)).finally(()=>window.finishView?.());

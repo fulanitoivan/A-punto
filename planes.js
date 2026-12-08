@@ -61,3 +61,5 @@ for(const button of document.querySelectorAll('[data-coming]')){
 }
 document.querySelector('#close-coming').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+
+window.finishView?.();

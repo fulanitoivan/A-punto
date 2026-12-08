@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-  <head>
+  <head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Crear cuenta · A Punto</title>
@@ -8,8 +8,22 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="estudio.css" />
     <link rel="stylesheet" href="assets/acceso.css?v=4" />
-    <script type="module" src="cuenta.js?v=4"></script>
-  </head>
+    <link rel="modulepreload" href="assets/personajes.js"><link rel="modulepreload" href="assets/vendor/three.js"><script type="module" src="cuenta.js?v=5"></script>
+  <script>
+document.documentElement.classList.add('preparing');
+const slowLoad = window.setTimeout(() => {
+  const retry = document.createElement('button');
+  retry.className = 'cta retry-view';
+  retry.textContent = 'La carga está tardando · Reintentar';
+  retry.onclick = () => location.reload();
+  document.body.append(retry);
+}, 15000);
+window.finishView = () => {
+  clearTimeout(slowLoad);
+  document.querySelector('.retry-view')?.remove();
+  document.documentElement.classList.remove('preparing');
+};
+</script></head>
   <body class="auth-page">
     <header>
       <a class="brand" href="index.html"
@@ -38,7 +52,7 @@
         <p id="auth-intro">
           Empieza con un calendario privado para tus tareas.
         </p>
-        <form id="auth-form" novalidate>
+        <form method="post" id="auth-form" novalidate>
           <label
             >Correo electrónico<input
               type="email"

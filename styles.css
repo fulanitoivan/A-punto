@@ -33,3 +33,33 @@ body{background:#f9f8f4}.hero{overflow:hidden}.hero-copy{width:min(88%,1460px);p
 @media(max-width:640px){#inicio>header{transform:translateX(-50%)!important}#inicio .hero{padding-top:74px}#inicio .hero-copy{display:block;padding:18px 0}#inicio .hero h1{font-size:clamp(2.98rem,11.7vw,4.8rem)}#inicio .intro{margin-top:22px}#inicio .intro p{font-size:1.15rem}#inicio .landscape{margin-top:0}.workspace .appintro{position:relative}.stationery{position:absolute;right:6px;top:22px;transform:scale(.6);transform-origin:top right}.progress{width:fit-content;transform:none;padding:8px 12px}.progress span{font-size:.78rem}.progress progress{width:66px}.paperbook .plannerbar{padding:18px 12px 12px}.plannerbar h2{font-size:1.6rem}.monthday{padding:2px;min-height:56px}.monthday .event{display:none}.dots{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}.dots i{width:6px;height:6px;background:#a28bba;border-radius:50%}.dots i[data-kind=Examen]{background:#d99061}.dots i[data-kind=Estudio]{background:#8fa178}.monthday .daynum{width:100%;border-radius:7px;min-height:32px}.weekday{text-align:center;padding:6px 0;font-size:.67rem}.legend{gap:12px;padding:9px 12px}.workspace .day-detail{display:block!important;padding:14px}.detail-title h2{font-size:1.15rem}.detail-title button{font-size:.78rem;white-space:nowrap}.showcase .model-stage{padding:20px 0 25px}.model .monthday{min-height:37px}.model .daynum{min-height:18px;height:18px;font-size:.75rem}.model .plannerbar{flex-direction:row;align-items:center}.sample-brand{font-size:.85rem}.model .legend{font-size:.69rem}}
 @media(prefers-reduced-motion:reduce){#inicio>header{transform:translateX(-50%)!important}.model{transform:none!important;will-change:auto}}
 .film-trigger{padding:0;background:transparent;color:inherit}#film-dialog{width:min(94vw,1020px,145dvh);max-height:92dvh;background:#faf9f4;padding:0;border:1px solid #d5d4c9;border-radius:18px;overflow:auto}#film-dialog::backdrop{background:#20231ed9}.film-heading{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px}.film-heading h2{font-size:clamp(1.1rem,2.4vw,1.5rem);letter-spacing:-.043em}.film-heading button{border-radius:50%;width:40px;height:40px;background:#e8e8df;font-size:1.55rem;line-height:1}#intro-film{display:block;width:100%;aspect-ratio:16/9;background:#25261f}body:has(#film-dialog[open]){overflow:hidden}
+
+/* Evita pintar controles provisionales antes de conocer la cuenta y la ruta. */
+.preparing .desk-layout,
+.preparing .progress-view,
+.preparing .auth-main,
+.preparing .plans-note,
+.preparing [data-coming] { visibility: hidden; }
+.view-loader { display:none }
+.preparing .view-loader,.study-loader {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  min-height:46svh;
+  color:#595750;
+  font-weight:650;
+}
+.preparing .view-loader { position:absolute; inset:76px 0 auto; }
+.view-loader::before,.study-loader::before {
+  content:"";
+  width:32px;
+  height:32px;
+  background:url(assets/punto.svg) center/contain no-repeat;
+  animation:loading-punto 1.6s linear infinite;
+}
+@keyframes loading-punto {to{rotate:1turn}}
+.auth-page .cast:not(.art-ready)>div {display:none}
+.auth-page .cast.art-ready {animation:appear .32s ease-out}
+.preparing .workspace .desk-layout {pointer-events:none}
+.retry-view {position:fixed;bottom:10vh;left:50%;translate:-50% 0;z-index:100}

@@ -51,7 +51,7 @@ async function request(path,data,onError=showError){
   }catch{onError('No se pudo conectar con tu cuenta. Inténtalo otra vez.');return null;}
 }
 const state=await request('state');
-if(!state)throw new Error('Cuenta no disponible');
+if(!state){window.finishView?.();throw new Error('Cuenta no disponible');}
 const deskFigure=$('#desk-characters');
 if(deskFigure)deskFigure.dataset.plan=state.user.plan||'free';
 const tasks=state.tasks;
@@ -461,6 +461,7 @@ $('#sendform').onsubmit=async e=>{
 };
 render();
 syncChatRoute();
+window.finishView?.();
 const streakDialog=$('#streak-show');
 function showStreak(){
   const days=state.study_day?.streak||0;

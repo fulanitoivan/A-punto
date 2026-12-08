@@ -56,4 +56,9 @@ reveal.onclick = () => {
   password.focus();
 };
 document.body.classList.toggle('returning', login);
-import('./assets/personajes.js').then(({ mount }) => mount($('.cast')));
+window.finishView?.();
+const stage = $('.cast');
+import('./assets/personajes.js')
+  .then(({mount}) => mount(stage))
+  .catch(() => stage.querySelector('canvas')?.remove())
+  .finally(() => stage.classList.add('art-ready'));

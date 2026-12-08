@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-  <head>
+  <head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mi progreso · A Punto</title>
@@ -8,14 +8,28 @@
     <link rel="stylesheet" href="assets/apuntes.css" />
     <link rel="stylesheet" href="assets/progreso.css" />
     <script type="module" src="assets/progreso.js"></script>
-  </head>
+  <script>
+document.documentElement.classList.add('preparing');
+const slowLoad = window.setTimeout(() => {
+  const retry = document.createElement('button');
+  retry.className = 'cta retry-view';
+  retry.textContent = 'La carga está tardando · Reintentar';
+  retry.onclick = () => location.reload();
+  document.body.append(retry);
+}, 15000);
+window.finishView = () => {
+  clearTimeout(slowLoad);
+  document.querySelector('.retry-view')?.remove();
+  document.documentElement.classList.remove('preparing');
+};
+</script></head>
   <body>
     <header>
       <a class="brand" href="index.html"
         ><img src="assets/punto.svg" alt="" />A Punto</a
       ><a href="calendario.html">Calendario ↗</a>
     </header>
-    <main>
+    <div class="view-loader" role="status">Cargando tu progreso…</div><main class="progress-view">
       <div id="level">
         <div>
           <strong id="rank"></strong>
