@@ -196,13 +196,15 @@ export function mount(stage) {
     renderer.render(scene, camera);
   }
   const resize = new ResizeObserver(() => {
+    if (!stage.clientWidth || !stage.clientHeight) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     draw(performance.now());
   });
   resize.observe(stage);
+  new IntersectionObserver(animate).observe(stage);
   function animate() {
-    renderer.setAnimationLoop(reduced.matches || document.hidden ? null : draw);
+    renderer.setAnimationLoop(reduced.matches || document.hidden || !stage.clientWidth ? null : draw);
     draw(0);
   }
   reduced.addEventListener("change", animate);

@@ -62,6 +62,9 @@ def initialize():
         CREATE TABLE IF NOT EXISTS tasks(
             id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users, title TEXT NOT NULL,
             kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS focus_sessions(
+            token TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(id), seconds INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS focus_task ON focus_sessions(task);
         CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
         CREATE TABLE IF NOT EXISTS messages(
             seq INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, question TEXT NOT NULL, answer TEXT NOT NULL,
@@ -331,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.redirect("/calendario.html")
                     if path == "/api/state":
                         db.execute("BEGIN")
-                        tasks = {r["id"]:dict(task_json(r),history=[]) for r in db.execute("SELECT * FROM tasks WHERE owner=? ORDER BY date,time", (user["id"],))}
+                        tasks = {r["id"]:dict(task_json(r),history=[],focus=r["focus"]) for r in db.execute("SELECT *, (SELECT COALESCE(SUM(seconds),0) FROM focus_sessions WHERE task=tasks.id) AS focus FROM tasks WHERE owner=? ORDER BY date,time", (user["id"],))}
                         for m in db.execute("""SELECT m.* FROM messages m JOIN tasks t ON t.id=m.task
                                              WHERE t.owner=? ORDER BY seq""",(user["id"],)):
                             image = base64.b64encode(m["image_data"]).decode("ascii") if m["image_data"] and not (m["image_mime"] or "").startswith("text/") else None
@@ -553,6 +556,17 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("""INSERT INTO preferences(owner,alias,week_start,kind,study_time) VALUES(?,?,?,?,?)
                           ON CONFLICT(owner) DO UPDATE SET alias=excluded.alias,week_start=excluded.week_start,
                           kind=excluded.kind,study_time=excluded.study_time""",(uid,alias.strip(),week,kind,hour))
+        elif path == "/api/focus":
+            tid = field(data,"id",32)
+            token = field(data,"token",36)
+            seconds = data.get("seconds")
+            if type(seconds) is not int or not 1 <= seconds <= 3600:
+                raise Problem(400,"Duración incorrecta.")
+            if not db.execute("SELECT 1 FROM tasks WHERE owner=? AND id=?", (uid,tid)).fetchone():
+                raise Problem(404,"No se encontró la tarea.")
+            db.execute("INSERT OR IGNORE INTO focus_sessions VALUES(?,?,?)",(token,tid,seconds))
+            total = db.execute("SELECT SUM(seconds) FROM focus_sessions WHERE task=?", (tid,)).fetchone()[0]
+            return {"focus":total},None
         elif path == "/api/tasks":
             title, kind = field(data,"title",80), field(data,"kind",12)
             day = field(data,"date",10)

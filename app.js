@@ -55,6 +55,8 @@ if(!state)throw new Error('Cuenta no disponible');
 const deskFigure=$('#desk-characters');
 if(deskFigure)deskFigure.dataset.plan=state.user.plan||'free';
 const tasks=state.tasks;
+import { setupFocus } from './assets/foco.js';
+const focusTask=setupFocus(tasks,request);
 state.study_day=await request('study-day',{day:key(new Date())});
 $('#profile-email').textContent=state.user.email;
 $('#logout').onclick=async()=>{if(await request('logout',{}))location.replace('registro.html?modo=entrar');};
@@ -128,7 +130,9 @@ function renderTask(card,t){
   const open=node('button','Abrir chat','open-chat');
   open.setAttribute('aria-label','Abrir chat de '+t.title);
   open.onclick=()=>openTaskChat(t.id);
-  card.append(node('small',(t.time?t.time+' · ':'')+t.kind),title,open);
+  const focus=node('button','◷ Concentración','focus-link');
+  focus.onclick=()=>focusTask(t);
+  card.append(node('small',(t.time?t.time+' · ':'')+t.kind),title,open,focus);
 }
 function displayDay(){
   const date=new Date(selected+'T12:00:00');
