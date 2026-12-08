@@ -453,3 +453,18 @@ body {
     height: 76px;
   }
 }
+
+main progress:indeterminate {
+  display:block;
+  width:100%;
+  max-width:none;
+  background:#e9e2f2;
+  position:relative;
+}
+main progress:indeterminate::-webkit-progress-bar { background:transparent; }
+main progress:indeterminate::-moz-progress-bar { background:transparent; }
+main progress:indeterminate {
+  background:linear-gradient(90deg,transparent,#f4483e 25% 75%,transparent) 0 center / 38% 100% no-repeat,#e9e2f2;
+  animation:study-loading 1.15s ease-in-out infinite alternate;
+}
+@keyframes study-loading { to { background-position:100% center; } }

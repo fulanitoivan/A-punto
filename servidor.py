@@ -170,7 +170,7 @@ def stripe_call(path, values=None, method="POST"):
         raise Problem(503,"No se pudo conectar con Stripe. Inténtalo otra vez.")
 
 
-def lesson_answer(user, task, question, history, attachment=None, study=False):
+def lesson_answer(user, task, question, history, attachment=None, study=False, grade_validator=None):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise Problem(503, "El chat con IA todavía no está configurado. Inténtalo más tarde.")
@@ -209,6 +209,16 @@ def lesson_answer(user, task, question, history, attachment=None, study=False):
     if study:
         parts[0]["text"] = question
         config.update(responseMimeType="application/json", maxOutputTokens=5500)
+    if grade_validator:
+        config.update(temperature=0, responseSchema={
+            "type":"OBJECT","required":["grades"],"properties":{"grades":{
+                "type":"ARRAY","minItems":4,"maxItems":4,"items":{
+                    "type":"OBJECT","required":["score","feedback"],"properties":{
+                        "score":{"type":"NUMBER"},"feedback":{"type":"STRING"}
+                    }
+                }
+            }}
+        })
     body = json.dumps({"contents": contents, "generationConfig": config}).encode()
     models = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash")
     try:
@@ -218,12 +228,28 @@ def lesson_answer(user, task, question, history, attachment=None, study=False):
             try:
                 with urlopen(request, timeout=25) as response:
                     result = json.loads(response.read(1_000_000))
+                if grade_validator:
+                    try:
+                        candidate = result["candidates"][0]
+                        if candidate.get("finishReason") != "STOP":
+                            raise ValueError
+                        content = "".join(p.get("text","") for p in candidate["content"]["parts"] if not p.get("thought"))
+                        return grade_validator(json.loads(content))
+                    except (ValueError, KeyError, TypeError, IndexError):
+                        print(f"Gemini {model}: corrección incompleta o con formato inválido", flush=True)
+                        if index == len(models)-1:
+                            raise Problem(502,"La IA devolvió una corrección incompleta.")
+                        continue
                 break
             except HTTPError as error:
                 if error.code not in (404,429,500,502,503,504) or index == len(models)-1:
                     raise
                 print(f"Gemini {model} HTTP {error.code}, cambiando de modelo", flush=True)
                 error.close()
+            except (TimeoutError, URLError):
+                if not grade_validator or index == len(models)-1:
+                    raise
+                print(f"Gemini {model}: error de conexión, cambiando de modelo", flush=True)
     except HTTPError as error:
         try:
             details = json.loads(error.read(4096)).get("error", {}).get("message", "")
@@ -518,24 +544,32 @@ class Handler(BaseHTTPRequestHandler):
                         "q es la pregunta, a la referencia, response la respuesta del alumno. Acepta equivalencias. "
                         "Devuelve JSON con grades, lista de cuatro objetos con score (0 incorrecta, 0.5 parcial, 1 correcta) "
                         "y feedback (explica en dos frases lo acertado y qué falta). Datos: "+json.dumps(items,ensure_ascii=False))
-                if any(answers[10:]):
-                    grades=json.loads(lesson_answer(current_user,{"title":"Examen","date":"","kind":"Examen"},prompt,[],study=True))["grades"]
-                else:
-                    grades=[None]*4
-                if not isinstance(grades,list) or len(grades)!=4:
-                    raise ValueError
-                for i,g in enumerate(grades):
-                    if not (answers[i+10] or "").strip():
-                        grades[i]={"score":0,"feedback":"Respuesta en blanco."}
-                    elif (not isinstance(g,dict) or type(g.get("score")) not in (int,float)
-                          or g["score"] not in (0,.5,1) or not isinstance(g.get("feedback"),str) or not g["feedback"].strip()):
+                def validate_grade(payload):
+                    grades=payload["grades"]
+                    if not isinstance(grades,list) or len(grades)!=4:
                         raise ValueError
+                    for i,g in enumerate(grades):
+                        if not (answers[i+10] or "").strip():
+                            grades[i]={"score":0,"feedback":"Respuesta en blanco."}
+                        elif (not isinstance(g,dict) or type(g.get("score")) not in (int,float)
+                              or g["score"] not in (0,.5,1) or not isinstance(g.get("feedback"),str)
+                              or not g["feedback"].strip()):
+                            raise ValueError
+                    return grades
+                if any((value or "").strip() for value in answers[10:]):
+                    grades=lesson_answer(current_user,{"title":"Examen","date":"","kind":"Examen"},
+                                         prompt,[],study=True,grade_validator=validate_grade)
+                else:
+                    grades=validate_grade({"grades":[None]*4})
                 result={"answers":answers,"grades":grades}
                 db.execute("UPDATE exam_grades SET result=? WHERE pack=? AND started=?",(json.dumps(result),pid,now))
                 return result,None
-            except Exception:
+            except Exception as error:
+                print(f"Falló la corrección del examen: {type(error).__name__}", flush=True)
                 db.execute("DELETE FROM exam_grades WHERE pack=? AND started=? AND result IS NULL",(pid,now))
                 db.commit()
+                if isinstance(error,Problem):
+                    raise Problem(error.status,error.message+" Tus respuestas siguen en esta pantalla.")
                 raise Problem(503,"No se pudo corregir. Vuelve a entregar con tus respuestas guardadas en esta pantalla.")
         if path == "/api/billing/checkout":
             plan=data.get("plan")
