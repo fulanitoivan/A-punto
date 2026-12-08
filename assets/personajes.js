@@ -1,3 +1,4 @@
+import { knitSwatch } from './lana.js';
 import * as T from "./vendor/three.js";
 
 export function mount(stage) {
@@ -20,6 +21,10 @@ export function mount(stage) {
   light(-4, 6, 4, 2.4);
   light(3, 4, -4, 3);
   const sphere = new T.SphereGeometry(1, 48, 32);
+  function knit(obj, across, down) {
+    const yarn = knitSwatch(across, down);
+    Object.assign(obj.material, {map:yarn, bumpMap:yarn, bumpScale:0.022, roughness:0.97});
+  }
   function group(parent, x, y, z = 0) {
     const g = new T.Group();
     parent.add(g);
@@ -78,11 +83,11 @@ export function mount(stage) {
     pos.setXYZ(i, x * r, y * r, z * 0.56);
   }
   body.computeVertexNormals();
-  mesh(star, body, 0xff392c, 0, 0, 0);
+  knit(mesh(star, body, 0xff392c, 0, 0, 0), 16, 8);
   face(star, 0.015, 0.544, 1);
   const pencil = group(scene, 1.37, -0.03);
   function cylinder(top, bottom, height, color, y) {
-    mesh(
+    return mesh(
       pencil,
       new T.CylinderGeometry(top, bottom, height, 40),
       color,
@@ -91,10 +96,10 @@ export function mount(stage) {
       0,
     );
   }
-  cylinder(0.335, 0.335, 2.04, 0xffb514, 0);
+  knit(cylinder(0.335, 0.335, 2.04, 0xffb514, 0), 6, 6);
   cylinder(0.335, 0.075, 0.51, 0xf3bf83, -1.275);
   cylinder(0.076, 0.008, 0.16, 0x282537, -1.61);
-  cylinder(0.32, 0.32, 0.32, 0xff7591, 1.31);
+  knit(cylinder(0.32, 0.32, 0.32, 0xff7591, 1.31), 6, 1);
   oval(pencil, 0xff7591, 0, 1.465, 0, 0.32, 0.09, 0.32);
   cylinder(0.346, 0.346, 0.22, 0xbcbac9, 1.08);
   for (const y of [1, 1.15]) cylinder(0.355, 0.355, 0.024, 0xe9e6eb, y);
@@ -122,6 +127,7 @@ export function mount(stage) {
         offset,
         0,
       );
+      knit(cover, 3, 3);
       cover.rotation.x = -Math.PI / 2;
     }
     mesh(stack, new T.BoxGeometry(2.52, 0.24, 1.06), 0xfff1ce, 0, 0, 0);
@@ -133,6 +139,7 @@ export function mount(stage) {
       0,
       0,
     );
+    knit(spine, 3, 3);
     spine.rotation.x = Math.PI / 2;
   }
   book(-1.52, -0.19, 0x6849dd);
