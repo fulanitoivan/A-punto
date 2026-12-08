@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mi progreso · A Punto</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="assets/apuntes.css" />
+    <link rel="stylesheet" href="assets/progreso.css" />
+    <script type="module" src="assets/progreso.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="index.html"
+        ><img src="assets/punto.svg" alt="" />A Punto</a
+      ><a href="calendario.html">Calendario ↗</a>
+    </header>
+    <main>
+      <div id="level">
+        <div>
+          <strong id="rank"></strong>
+          <h1 id="name">Mi progreso</h1>
+          <progress aria-label="Nivel"></progress>
+          <p id="points"></p>
+        </div>
+        <div id="medal" aria-hidden="true"></div>
+      </div>
+      <div class="row" id="tabs">
+        <a href="#historial">Historial</a
+        ><a href="#fallos">Cuaderno de fallos</a
+        ><a href="#plan">Tengo examen</a>
+      </div>
+      <div id="notice" role="alert"></div>
+      <section id="view"></section>
+    </main>
+  </body>
+</html>

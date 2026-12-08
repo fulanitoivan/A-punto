@@ -4,7 +4,8 @@ import base64
 import binascii
 from collections import defaultdict, deque
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
+from zoneinfo import ZoneInfo
 import hashlib
 import hmac
 from http import cookies
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -64,6 +65,9 @@ def initialize():
             kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS focus_sessions(
             token TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(id), seconds INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS reviews(pack INTEGER,question INTEGER,day TEXT,
+            PRIMARY KEY(pack,question,day));
+        CREATE TABLE IF NOT EXISTS study_plan(task TEXT PRIMARY KEY, exam TEXT, minutes INTEGER);
         CREATE INDEX IF NOT EXISTS focus_task ON focus_sessions(task);
         CREATE INDEX IF NOT EXISTS my_tasks ON tasks(owner,date);
         CREATE TABLE IF NOT EXISTS messages(
@@ -91,6 +95,8 @@ def initialize():
         CREATE TABLE IF NOT EXISTS service_daily_usage(day TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS service_monthly_usage(month TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0);
         """)
+        if "finished" not in {r[1] for r in db.execute("PRAGMA table_info(focus_sessions)")}:
+            db.execute("ALTER TABLE focus_sessions ADD COLUMN finished INTEGER")
         user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
         if "plan" not in user_columns:
             db.execute("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'")
@@ -515,6 +521,76 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path in ("/api/progress","/api/review","/api/plan"):
+            today = datetime.now(ZoneInfo("Europe/Madrid")).date()
+            if path == "/api/progress":
+                def rows(sql):
+                    return [dict(row) for row in db.execute(sql,(uid,))]
+                return {"today":today.isoformat(),
+                    "sessions":rows("SELECT title,seconds,finished FROM focus_sessions f JOIN tasks t ON t.id=f.task WHERE t.owner=?"),
+                    "exams":rows("SELECT id,title,answer,result,started FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND result IS NOT NULL"),
+                    "reviews":rows("SELECT pack,question,day FROM reviews JOIN study_packs ON pack=id WHERE owner=?"),
+                    "plans":rows("SELECT p.exam,p.minutes,t.title,t.date,t.done,e.date AS deadline,e.title AS subject FROM study_plan p JOIN tasks t ON p.task=t.id JOIN tasks e ON e.id=p.exam WHERE t.owner=? ORDER BY t.date")},None
+            if path == "/api/review":
+                pid,index=data.get("pack"),data.get("question")
+                if type(pid)!=int or type(index)!=int or not 0<=index<14:
+                    raise Problem(400,"Pregunta incorrecta.")
+                row=db.execute("SELECT answer,result FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND id=? AND result IS NOT NULL",(uid,pid)).fetchone()
+                if not row:
+                    raise Problem(404,"Examen no encontrado.")
+                exam,grade=json.loads(row["answer"]),json.loads(row["result"])
+                if index<10:
+                    solution=exam["quiz"][index]["correct"]
+                    valid=grade["answers"][index]!=solution and data.get("choice")==solution
+                else:
+                    valid=grade["grades"][index-10]["score"]<1 and data.get("choice") is True
+                if not valid:
+                    raise Problem(400,"Vuelve a practicar la pregunta.")
+                db.execute("""INSERT OR IGNORE INTO reviews SELECT ?,?,?
+                              WHERE (SELECT count(*) FROM reviews WHERE pack=? AND question=?)<2""",
+                           (pid,index,today.isoformat(),pid,index))
+                return {},None
+            db.execute("BEGIN IMMEDIATE")
+            if data.get("exam"):
+                eid=field(data,"exam",32)
+                exam=db.execute("SELECT date FROM tasks WHERE owner=? AND id=?",(uid,eid)).fetchone()
+                if not exam:
+                    raise Problem(404,"Examen no encontrado.")
+                deadline=date.fromisoformat(exam["date"])
+                pending=db.execute("SELECT id,minutes,title FROM tasks JOIN study_plan ON id=task WHERE exam=? AND owner=? AND done=0 ORDER BY date,tasks.rowid",(eid,uid)).fetchall()
+                if not pending:
+                    raise Problem(400,"Ya has completado el plan.")
+                minutes=pending[0]["minutes"]
+            else:
+                subject=field(data,"subject",48)
+                deadline=date.fromisoformat(field(data,"deadline",10))
+                minutes=data.get("minutes")
+                topics=data.get("topics")
+                if (type(minutes)!=int or not 5<=minutes<=180 or not isinstance(topics,list)
+                    or not 1<=len(topics)<=60 or any(not isinstance(t,str) or not t.strip() or len(t)>60 for t in topics)):
+                    raise Problem(400,"Revisa los temas y los minutos.")
+                eid=secrets.token_hex(16)
+                db.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,0)",(eid,uid,subject,"Examen",deadline.isoformat(),""))
+                pending=[]
+                for topic in topics:
+                    tid=secrets.token_hex(16)
+                    db.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,0)",(tid,uid,topic,"Estudio",today.isoformat(),""))
+                    db.execute("INSERT INTO study_plan VALUES(?,?,?)",(tid,eid,minutes))
+                    pending.append({"id":tid,"title":topic})
+            days=(deadline-today).days
+            if days<1 or (len(pending)+days-1)//days>minutes:
+                raise Problem(400,"Necesitas más días o minutos para distribuir los temas.")
+            groups=defaultdict(list)
+            for i,row in enumerate(pending):
+                groups[i*days//len(pending)].append(row)
+            for offset,ids in groups.items():
+                for j,item in enumerate(ids):
+                    tid=item["id"]
+                    topic=item["title"].rsplit(" · ",1)[0] if data.get("exam") else item["title"]
+                    part=minutes//len(ids)+int(j<minutes%len(ids))
+                    db.execute("UPDATE tasks SET date=?,title=? WHERE id=? AND owner=?",
+                        ((today+timedelta(days=offset)).isoformat(),f"{topic} · {part} min",tid,uid))
+            return {},None
         if path == "/api/exam-grade":
             pid = data.get("id")
             answers = data.get("answers")
@@ -650,7 +726,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400,"Duración incorrecta.")
             if not db.execute("SELECT 1 FROM tasks WHERE owner=? AND id=?", (uid,tid)).fetchone():
                 raise Problem(404,"No se encontró la tarea.")
-            db.execute("INSERT OR IGNORE INTO focus_sessions VALUES(?,?,?)",(token,tid,seconds))
+            db.execute("INSERT OR IGNORE INTO focus_sessions VALUES(?,?,?,CAST(strftime('%s','now') AS INTEGER))",(token,tid,seconds))
             total = db.execute("SELECT SUM(seconds) FROM focus_sessions WHERE task=?", (tid,)).fetchone()[0]
             return {"focus":total},None
         elif path == "/api/tasks":
