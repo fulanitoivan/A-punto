@@ -1,3 +1,4 @@
+const examMode = document.body.classList.contains("exam");
 const root = document.querySelector("main"),
   input = document.querySelector("#upload");
 let state, file, category, depth, subject, outputs, format, voice, language;
@@ -51,7 +52,21 @@ function book(parent, label, i) {
 }
 function home() {
   input.value = "";
-  const box = page("Biblioteca privada", "Mis apuntes.");
+  const box = page(
+    "Biblioteca privada",
+    examMode ? "Modo examen." : "Mis apuntes.",
+  );
+  if (examMode) {
+    const banner = el(box, "div", "", "exam-banner");
+    book(banner, "A+", 1);
+    const copy = el(banner, "div");
+    el(copy, "b", "10 preguntas ABCD + 4 cortas");
+    el(
+      copy,
+      "span",
+      "La IA prepara el examen con tu archivo. Revisa las soluciones al entregar.",
+    );
+  }
   const exhausted = state.used >= state.limit;
   const drop = btn(box, "", () => input.click(), "drop");
   drop.disabled = exhausted;
@@ -86,13 +101,21 @@ function home() {
   );
   warning.id = "warning";
   if (exhausted) box.insertBefore(warning, drop);
-  if (state.packs.length) el(box, "h2", "Seguir estudiando");
+  const packs = state.packs.filter((p) => {
+    try {
+      return Boolean(JSON.parse(p.answer)?.short) === examMode;
+    } catch {
+      return !examMode;
+    }
+  });
+  if (packs.length)
+    el(box, "h2", examMode ? "Mis exámenes" : "Seguir estudiando");
   const shelf = el(box, "div", "", "grid");
-  state.packs.forEach((p, i) => {
+  packs.forEach((p, i) => {
     const b = btn(shelf, "", () => openPack(p), "tile");
     book(b, "✱", i);
     el(b, "b", p.title);
-    el(b, "small", "Abrir repaso ↗");
+    el(b, "small", examMode ? "Hacer examen ↗" : "Abrir repaso ↗");
   });
 }
 input.onchange = () => choose(input.files[0]);
@@ -118,6 +141,7 @@ function choose(f) {
   format = "Leer";
   voice = null;
   language = "auto";
+  if (examMode) return examSetup();
   types();
 }
 function step(n, title, back) {
@@ -294,7 +318,10 @@ function subjects() {
   field.oninput();
 }
 async function generate() {
-  const box = page("A Punto · " + subject, "Preparando tu repaso…");
+  const box = page(
+    "A Punto · " + subject,
+    examMode ? "Creando las 14 preguntas…" : "Preparando tu repaso…",
+  );
   book(box, "✱", 0);
   el(box, "progress").setAttribute("aria-label", "Generando");
   el(
@@ -335,7 +362,8 @@ async function generate() {
     state.packs.unshift(p);
     openPack(p, format);
   } catch (e) {
-    subjects();
+    if (examMode) examSetup();
+    else subjects();
     el(
       root.firstChild,
       "p",
@@ -357,6 +385,7 @@ function openPack(p, mode = "Leer") {
   try {
     data = JSON.parse(p.answer);
   } catch {}
+  if (data?.short) return takeExam(p, data);
   if (data?.version !== 2) {
     const box = page("Archivo anterior", p.title, home);
     for (const line of p.answer.split(/\n+/))
@@ -568,3 +597,194 @@ fetch("/api/notes")
     root.textContent = "No se pudieron cargar tus apuntes.";
     btn(root, "Reintentar", () => location.reload());
   });
+
+function examSetup() {
+  const box = page("Modo examen", file.name, home);
+  subject = "Examen";
+  category = "Apuntes";
+  depth = "Solo el documento";
+  outputs = new Set(["quiz", "short"]);
+  const label = el(box, "label", "Idioma del examen");
+  const select = el(label, "select");
+  for (const [code, name] of Object.entries(languages))
+    select.add(new Option(name, code));
+  select.value = language;
+  select.onchange = () => (language = select.value);
+  el(
+    box,
+    "p",
+    "10 preguntas de opción múltiple y 4 de respuesta corta. Cada pregunta vale un punto. Puedes repetir el examen guardado gratis.",
+  );
+  btn(box, "Generar examen →", generate, "cta");
+}
+
+function takeExam(pack, data) {
+  const questions = [...data.quiz, ...data.short];
+  const answers = Array(14).fill(null);
+  let index = 0;
+  const count = () => answers.filter((a) => a !== null).length;
+  function show() {
+    const item = questions[index];
+    const box = page(
+      (index < 10 ? "ABCD" : "Respuesta corta") + " · " + (index + 1) + " / 14",
+      item.q,
+      exit,
+      count() / 14,
+    );
+    box.className = "exam-paper";
+    const nav = el(box, "div", "", "exam-map");
+    function update() {
+      box.querySelector("progress").value = count() / 14;
+      Array.from(nav.children).forEach((b, i) =>
+        b.classList.toggle("answered", answers[i] !== null),
+      );
+    }
+    questions.forEach((q, i) => {
+      const b = btn(nav, String(i + 1), () => {
+        index = i;
+        show();
+      });
+      if (i === index) b.setAttribute("aria-current", "step");
+    });
+    if (item.options) {
+      const grid = el(box, "div", "", "answers");
+      item.options.forEach((text, i) => {
+        const b = btn(grid, "", () => {
+          answers[index] = i;
+          Array.from(grid.children).forEach((option, k) =>
+            option.setAttribute("aria-pressed", k === i),
+          );
+          update();
+        });
+        el(b, "span", "ABCD"[i]);
+        el(b, "span", text);
+        b.setAttribute("aria-pressed", answers[index] === i);
+      });
+    } else {
+      const field = el(box, "textarea");
+      field.placeholder = "Escribe tu respuesta con tus palabras…";
+      field.setAttribute("aria-label", "Tu respuesta");
+      field.value = answers[index] ?? "";
+      field.oninput = () => {
+        answers[index] = field.value.trim() || null;
+        update();
+      };
+    }
+    update();
+    const row = el(box, "div", "", "row");
+    if (index)
+      btn(row, "← Anterior", () => {
+        index--;
+        show();
+      });
+    if (index < 13)
+      btn(
+        row,
+        "Siguiente →",
+        () => {
+          index++;
+          show();
+        },
+        "cta",
+      );
+    btn(row, "Revisar y entregar", review, index === 13 ? "cta" : "");
+  }
+  function exit() {
+    if (
+      !count() ||
+      confirm("¿Salir y descartar las respuestas de este intento?")
+    )
+      home();
+  }
+  function review() {
+    const box = page(pack.title, count() + " de 14 contestadas", show);
+    el(
+      box,
+      "p",
+      "Puedes cambiar cualquier respuesta. Las preguntas en blanco valen cero.",
+    );
+    questions.forEach((q, i) =>
+      btn(
+        box,
+        i +
+          1 +
+          ". " +
+          q.q +
+          " · " +
+          (answers[i] === null ? "En blanco" : "Contestada"),
+        () => {
+          index = i;
+          show();
+        },
+        "review-item",
+      ),
+    );
+    btn(box, "Entregar examen", results, "cta");
+  }
+  function results() {
+    const correct = data.quiz.filter((q, i) => q.correct === answers[i]).length;
+    const marks = data.short.map((_, i) =>
+      answers[i + 10] === null ? 0 : null,
+    );
+    const box = page(pack.title, "Revisión del examen", home);
+    const score = el(box, "div", "", "score");
+    score.setAttribute("role", "status");
+    function grade() {
+      const left = marks.filter((m) => m === null).length;
+      const points = correct + marks.reduce((sum, m) => sum + (m ?? 0), 0);
+      score.textContent = left
+        ? correct + " / 10 en el test · Quedan " + left + " cortas por valorar"
+        : points +
+          " / 14 puntos · Nota " +
+          ((points * 10) / 14).toFixed(1) +
+          " / 10";
+    }
+    grade();
+    el(
+      box,
+      "p",
+      "Compara cada respuesta corta con el modelo y marca cuánto has acertado.",
+    );
+    for (const i of [10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      const q = questions[i],
+        sheet = el(box, "article");
+      el(sheet, "h3", i + 1 + ". " + q.q);
+      const value = answers[i];
+      el(
+        sheet,
+        "p",
+        "Tu respuesta · " +
+          (value === null ? "En blanco" : q.options ? q.options[value] : value),
+      );
+      if (q.options) {
+        el(
+          sheet,
+          "strong",
+          value === q.correct
+            ? "Correcta"
+            : "Solución · " + q.options[q.correct],
+        );
+        el(sheet, "p", q.why);
+      } else {
+        el(sheet, "strong", "Respuesta modelo");
+        el(sheet, "p", q.a);
+        if (value !== null) {
+          const row = el(sheet, "div", "", "row");
+          ["0 · Incorrecta", "½ · Parcial", "1 · Correcta"].forEach(
+            (label, k) =>
+              btn(row, label, () => {
+                marks[i - 10] = k / 2;
+                Array.from(row.children).forEach((b, j) =>
+                  b.setAttribute("aria-pressed", j === k),
+                );
+                grade();
+              }),
+          );
+        }
+      }
+    }
+    btn(box, "Repetir examen", () => takeExam(pack, data), "cta");
+    btn(box, "Mis exámenes", home);
+  }
+  show();
+}

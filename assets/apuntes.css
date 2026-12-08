@@ -346,4 +346,110 @@ main .flip.turned:hover {
     display: flex;
   }
 }
-body { overflow-x:clip }
+body {
+  overflow-x: clip;
+}
+.exam main {
+  max-width: 840px;
+}
+.exam-banner,
+.score {
+  background: #26232e;
+  color: white;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 24px 32px;
+  margin: 20px auto;
+  box-shadow: 0 6px #bcb2d3;
+}
+.exam-banner b {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  letter-spacing: -0.05em;
+}
+.exam-banner span:not(.book) {
+  color: #e2dbf4;
+}
+.exam-banner .book {
+  margin: 0;
+  animation: bob 3s ease-in-out infinite alternate;
+}
+.exam-paper h1 {
+  font-size: clamp(1.65rem, 3.8vw, 2.9rem);
+  line-height: 1.13;
+}
+.exam-map {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 7px;
+  margin-bottom: 26px;
+}
+.exam-map button {
+  padding: 9px 0;
+  border-radius: 12px;
+}
+.exam-map .answered {
+  background: #d6ebd1;
+}
+.exam-map [aria-current] {
+  outline: 2px solid #ee493b;
+  outline-offset: 1px;
+}
+.exam .answers button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.exam .answers span:first-child {
+  background: #eee9ff;
+  padding: 7px 13px;
+  border-radius: 12px;
+  color: #473578;
+}
+.exam button[aria-pressed="true"] {
+  background: #e8dfff;
+  border-color: #7854ca;
+  box-shadow: 0 4px #9273cb;
+}
+.exam textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 220px;
+  border-radius: 20px;
+  padding: 22px;
+  font:
+    1.1rem/32px DM,
+    sans-serif;
+  border: 1px solid #d5d3c9;
+  background: repeating-linear-gradient(#fffefa 0 31px, #ddd9ed 31px 32px) 0
+    22px;
+  resize: vertical;
+}
+.exam .review-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 14px;
+}
+.score {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  font-weight: 750;
+  justify-content: center;
+  padding: 15px;
+}
+@media (max-width: 680px) {
+  .exam-map {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .exam-banner {
+    gap: 16px;
+    padding: 20px;
+  }
+  .exam-banner .book {
+    width: 57px;
+    height: 76px;
+  }
+}

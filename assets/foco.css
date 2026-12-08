@@ -163,3 +163,13 @@ body:has(#foco[open]) {
     padding: 8px;
   }
 }
+#durations label {
+  display: block;
+  margin: 14px auto 0;
+  font-size: 0.9rem;
+}
+#minutes {
+  width: 96px;
+  padding: 7px;
+  border-radius: 12px;
+}

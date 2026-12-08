@@ -110,10 +110,24 @@ export function setupFocus(tasks, request) {
     total();
     status.textContent = "";
   };
-  for (const button of get("durations").children)
+  const custom = get("minutes");
+  const presets = get("durations").querySelectorAll("button");
+  custom.oninput = () => {
+    const valid = custom.value && custom.validity.valid;
+    start.disabled = !valid || !task();
+    status.textContent = valid ? "" : "Elige entre 1 y 180 minutos enteros.";
+    for (const item of presets) item.setAttribute("aria-pressed", "false");
+    if (valid) {
+      duration = custom.valueAsNumber * 60;
+      render();
+    }
+  };
+  for (const button of presets)
     button.onclick = () => {
       duration = parseInt(button.textContent) * 60;
-      for (const item of get("durations").children)
+      custom.value = "";
+      start.disabled = !task();
+      for (const item of presets)
         item.setAttribute("aria-pressed", String(item === button));
       status.textContent = "";
       render();
@@ -154,12 +168,14 @@ export function setupFocus(tasks, request) {
       (selected || tasks.find((t) => !t.done) || tasks[0])?.id || "";
     start.disabled = !tasks.length;
     status.textContent = "";
+    if (custom.value || custom.validity.badInput)
+      custom.value = String(duration / 60);
     panel.showModal();
     reset();
     if (!mounted) {
       mounted = true;
       import("./personajes.js").then((m) =>
-        m.mount(panel.querySelector(".focus-art")),
+        m.mount(panel.querySelector(".focus-art"), true),
       );
     }
   }
