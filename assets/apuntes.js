@@ -99,6 +99,13 @@ function home() {
           " generaciones hoy.",
     exhausted ? "error" : "",
   );
+  if (examMode)
+    warning.textContent = exhausted
+      ? "Has agotado tus exámenes de hoy. Podrás crear otro mañana."
+      : "Exámenes disponibles hoy · " +
+        (state.limit - state.used) +
+        " de " +
+        state.limit;
   warning.id = "warning";
   if (exhausted) box.insertBefore(warning, drop);
   const packs = state.packs.filter((p) => {
@@ -115,7 +122,15 @@ function home() {
     const b = btn(shelf, "", () => openPack(p), "tile");
     book(b, "✱", i);
     el(b, "b", p.title);
-    el(b, "small", examMode ? "Hacer examen ↗" : "Abrir repaso ↗");
+    el(
+      b,
+      "small",
+      examMode
+        ? p.grade
+          ? "Ver corrección ↗"
+          : "Hacer examen ↗"
+        : "Abrir repaso ↗",
+    );
   });
 }
 input.onchange = () => choose(input.files[0]);
@@ -590,7 +605,7 @@ fetch("/api/notes")
       return location.replace("registro.html?modo=entrar");
     if (!res.ok) throw Error();
     state = await res.json();
-    state.used ??= 0;
+    state.used = examMode ? state.exam_used || 0 : state.used || 0;
     home();
   })
   .catch(() => {
@@ -613,7 +628,7 @@ function examSetup() {
   el(
     box,
     "p",
-    "10 preguntas de opción múltiple y 4 de respuesta corta. Cada pregunta vale un punto. Puedes repetir el examen guardado gratis.",
+    "10 preguntas de opción múltiple y 4 de respuesta corta. Cada pregunta vale un punto. Cada examen incluye una entrega con corrección de IA. La nota queda guardada.",
   );
   btn(box, "Generar examen →", generate, "cta");
 }
@@ -662,7 +677,9 @@ function takeExam(pack, data) {
       });
     } else {
       const field = el(box, "textarea");
-      field.placeholder = "Escribe tu respuesta con tus palabras…";
+      field.maxLength = 600;
+      field.placeholder =
+        "Escribe tu respuesta con tus palabras (máximo 600 caracteres)…";
       field.setAttribute("aria-label", "Tu respuesta");
       field.value = answers[index] ?? "";
       field.oninput = () => {
@@ -721,29 +738,48 @@ function takeExam(pack, data) {
     );
     btn(box, "Entregar examen", results, "cta");
   }
-  function results() {
-    const correct = data.quiz.filter((q, i) => q.correct === answers[i]).length;
-    const marks = data.short.map((_, i) =>
-      answers[i + 10] === null ? 0 : null,
-    );
-    const box = page(pack.title, "Revisión del examen", home);
-    const score = el(box, "div", "", "score");
-    score.setAttribute("role", "status");
-    function grade() {
-      const left = marks.filter((m) => m === null).length;
-      const points = correct + marks.reduce((sum, m) => sum + (m ?? 0), 0);
-      score.textContent = left
-        ? correct + " / 10 en el test · Quedan " + left + " cortas por valorar"
-        : points +
-          " / 14 puntos · Nota " +
-          ((points * 10) / 14).toFixed(1) +
-          " / 10";
+  async function results() {
+    const wait = page(pack.title, "Corrigiendo tu examen…");
+    el(wait, "progress").setAttribute("aria-label", "Corrigiendo");
+    try {
+      const response = await fetch("/api/exam-grade", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-A-Punto": "1",
+          "X-Cuenta": String(state.user_id),
+        },
+        body: JSON.stringify({ id: pack.id, answers }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      pack.grade = JSON.stringify(result);
+      display(result);
+    } catch (error) {
+      review();
+      const message = el(
+        root.firstChild,
+        "p",
+        error.message || "Vuelve a entregar.",
+        "error",
+      );
+      message.scrollIntoView();
     }
-    grade();
+  }
+  function display({ answers, grades }) {
+    const correct = data.quiz.filter((q, i) => q.correct === answers[i]).length;
+    const short = grades.reduce((sum, g) => sum + g.score, 0);
+    const box = page(pack.title, "Revisión del examen", home);
+    el(
+      box,
+      "div",
+      "Nota · " + (((correct + short) * 10) / 14).toFixed(1) + " / 10",
+      "score",
+    );
     el(
       box,
       "p",
-      "Compara cada respuesta corta con el modelo y marca cuánto has acertado.",
+      "Test · " + correct + " / 10   ·   Respuestas cortas · " + short + " / 4",
     );
     for (const i of [10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       const q = questions[i],
@@ -768,23 +804,13 @@ function takeExam(pack, data) {
       } else {
         el(sheet, "strong", "Respuesta modelo");
         el(sheet, "p", q.a);
-        if (value !== null) {
-          const row = el(sheet, "div", "", "row");
-          ["0 · Incorrecta", "½ · Parcial", "1 · Correcta"].forEach(
-            (label, k) =>
-              btn(row, label, () => {
-                marks[i - 10] = k / 2;
-                Array.from(row.children).forEach((b, j) =>
-                  b.setAttribute("aria-pressed", j === k),
-                );
-                grade();
-              }),
-          );
-        }
+        const grade = grades[i - 10];
+        el(sheet, "h3", "Corrección de IA · " + grade.score + " / 1");
+        el(sheet, "p", grade.feedback);
       }
     }
-    btn(box, "Repetir examen", () => takeExam(pack, data), "cta");
     btn(box, "Mis exámenes", home);
   }
-  show();
+  if (pack.grade) display(JSON.parse(pack.grade));
+  else show();
 }
