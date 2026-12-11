@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}

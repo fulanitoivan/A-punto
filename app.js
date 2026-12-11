@@ -343,8 +343,6 @@ $('#rail-chat').onclick=()=>{
   if(task)openTaskChat(task.id);
   else $('#start-chat').showModal();
 };
-$('#rail-calendar').onclick=()=>{$('#period').tabIndex=-1;$('#period').focus();};
-$('#rail-add').onclick=()=>addTask(selected);
 $('#dismiss-start').onclick=()=>$('#start-chat').close();
 $('#start-task').onclick=()=>{$('#start-chat').close();addTask(selected,true);};
 let chatAfterSave=false;
@@ -461,6 +459,7 @@ $('#sendform').onsubmit=async e=>{
 };
 render();
 syncChatRoute();
+if(new URLSearchParams(location.search).get("abrir")==="chat") $('#rail-chat').click();
 const focusId=new URLSearchParams(location.search).get("foco");
 if(focusId&&!conversation.open)focusTask(tasks.find(t=>t.id===focusId));
 window.finishView?.();

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Herramientas · A Punto</title>
+    <link rel="icon" href="assets/punto.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="assets/herramientas.css" />
+    <script defer src="assets/herramientas.js"></script>
+  </head>
+  <body class="picker">
+    <header>
+      <a class="brand" href="index.html"
+        ><img src="assets/punto.svg" alt="" />A Punto</a
+      ><a href="calendario.html">Calendario ↗</a>
+    </header>
+    <main>
+      <h1>¿Qué quieres<br />hacer hoy<span>?</span></h1>
+      <label class="find"
+        >Buscar herramienta<input
+          type="search"
+          placeholder="Prueba con «tarjetas» o «examen»"
+      /></label>
+      <nav aria-label="Elige tu objetivo" class="intents">
+        <a href="#estudiar"><b aria-hidden="true">✎</b>Estudiar un tema</a>
+        <a href="#examen"><b aria-hidden="true">✓</b>Preparar un examen</a>
+        <a href="#organizar"><b aria-hidden="true">▦</b>Organizarme</a>
+        <a href="#progreso"><b aria-hidden="true">✦</b>Ver mi avance</a>
+      </nav>
+      <p id="matches" role="status"></p>
+      <section id="estudiar">
+        <h2>Estudiar un tema</h2>
+        <p>Repasa lo que has dado en clase.</p>
+        <div class="choices">
+          <a href="apuntes.html"
+            ><strong>Repaso de apuntes</strong
+            ><span
+              >Sube tus apuntes y conviértelos en resúmenes, tarjetas y
+              preguntas.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="calendario.html?abrir=chat"
+            ><strong>Chat de estudio</strong
+            ><span
+              >Abre el tutor de una tarea para resolver una duda o comentar un
+              archivo.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="ensena.html"
+            ><strong>Enséñale a Punto</strong
+            ><span
+              >Explica un tema con tus palabras y responde a la duda que te
+              plantea Punto.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="calendario.html?foco=1"
+            ><strong>Concentración</strong
+            ><span
+              >Dedica unos minutos a una tarea con el temporizador y una mezcla
+              de sonidos.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="ambiente.html"
+            ><strong>Ambiente de estudio</strong
+            ><span
+              >Mezcla lluvia, oleaje, bosque y chimenea para estudiar a tu
+              ritmo.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+        </div>
+      </section>
+      <section id="examen">
+        <h2>Preparar un examen</h2>
+        <p>Planifica el repaso y ponte a prueba.</p>
+        <div class="choices">
+          <a href="progreso.html#plan"
+            ><strong>Tengo examen</strong
+            ><span
+              >Reparte el estudio entre los días que quedan hasta el
+              examen.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="biblioteca.html"
+            ><strong>Biblioteca de exámenes</strong
+            ><span
+              >Busca un examen oficial por comunidad, asignatura o curso.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="examen.html"
+            ><strong>Modo examen</strong
+            ><span
+              >Genera un simulacro con tus apuntes y recibe la corrección de tus
+              respuestas.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="progreso.html#fallos"
+            ><strong>Cuaderno de fallos</strong
+            ><span
+              >Vuelve a practicar las preguntas que fallaste en tus
+              exámenes.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+        </div>
+      </section>
+      <section id="organizar">
+        <h2>Organizarme</h2>
+        <p>Ordena tus tareas, materiales y fechas.</p>
+        <div class="choices">
+          <a href="calendario.html"
+            ><strong>Calendario</strong
+            ><span
+              >Elige un día para añadir una tarea o consultar lo que tienes
+              pendiente.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="asignaturas.html"
+            ><strong>Mis asignaturas</strong
+            ><span>Agrupa tus materiales y tareas en carpetas por materia.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="cuenta-atras.html"
+            ><strong>Cuenta atrás</strong
+            ><span
+              >Consulta cuánto falta para cada examen y añade nuevas
+              fechas.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+        </div>
+      </section>
+      <section id="progreso">
+        <h2>Ver mi avance</h2>
+        <p>Consulta tus objetivos y lo que has conseguido.</p>
+        <div class="choices">
+          <a href="objetivos.html"
+            ><strong>Objetivos diarios</strong
+            ><span
+              >Comprueba qué retos te quedan hoy para conseguir
+              experiencia.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="progreso.html#historial"
+            ><strong>Mi progreso</strong
+            ><span>Revisa tu historial de estudio, tus puntos y tu nivel.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="isla.html"
+            ><strong>Isla de estudio</strong
+            ><span
+              >Decora tu isla con los elementos que desbloqueas al
+              estudiar.</span
+            ><i aria-hidden="true">↗</i></a
+          >
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

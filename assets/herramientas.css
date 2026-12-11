@@ -1,0 +1,155 @@
+.tool-rail .explore-tools {
+  display: grid;
+  gap: 3px;
+  border-radius: 13px;
+  background: #272423;
+  color: white;
+  padding: 13px 15px;
+  text-decoration: none;
+}
+.explore-tools small {
+  color: #e6ded2;
+  font-size: 0.79rem;
+}
+.picker {
+  background: #f8f6ef;
+  color: #242321;
+}
+.picker header,
+.picker main {
+  width: min(92%, 980px);
+  margin-inline: auto;
+}
+.picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+}
+.picker main {
+  padding: 42px 0 70px;
+}
+.picker h1 {
+  font-size: clamp(3rem, 7vw, 5.6rem);
+  letter-spacing: -0.07em;
+  line-height: 0.95;
+  margin: 0 0 24px;
+}
+.picker h1 span {
+  color: #d83629;
+}
+.find {
+  display: grid;
+  font-weight: bold;
+  gap: 6px;
+  max-width: 460px;
+}
+.find input {
+  font: inherit;
+  border: 1px solid #bcb6a7;
+  border-radius: 14px;
+  padding: 12px;
+  background: white;
+  width: 100%;
+}
+.intents,
+.choices {
+  display: grid;
+  gap: 12px;
+}
+.intents {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 26px 0;
+}
+.intents a,
+.choices a {
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid #d6cfc0;
+  border-radius: 16px;
+  background: #fffdf7;
+  box-shadow: 0 3px #dfd9cb;
+}
+.intents a {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+  font-weight: 750;
+}
+.intents b {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--tile, #f8caba);
+  color: #322a2a;
+  box-shadow: inset 0 -3px #0001;
+}
+.intents a:nth-child(2) {
+  --tile: #d8cbf5;
+}
+.intents a:nth-child(3) {
+  --tile: #c4dfcd;
+}
+.intents a:nth-child(4) {
+  --tile: #fae3a8;
+}
+.intents [aria-current] {
+  background: #272523;
+  color: white;
+  border-color: #272523;
+}
+.picker section h2 {
+  margin-bottom: 4px;
+}
+.picker section > p {
+  margin: 0 0 16px;
+}
+.choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices a {
+  display: grid;
+  gap: 7px;
+  position: relative;
+  padding: 18px 38px 18px 18px;
+}
+.choices span {
+  line-height: 1.45;
+  color: #544e46;
+}
+.choices i {
+  position: absolute;
+  right: 14px;
+  top: 15px;
+}
+.picker a:focus-visible,
+.picker input:focus-visible {
+  outline: 3px solid #996126;
+  outline-offset: 3px;
+}
+.choices a:hover {
+  border-color: #9c7356;
+}
+.picker [hidden] {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .tool-rail nav[aria-label="Accesos del escritorio"] {
+    grid-template-columns: 1fr 1fr;
+  }
+  .explore-tools {
+    grid-column: 1/-1;
+  }
+  .intents {
+    grid-template-columns: 1fr 1fr;
+  }
+  .choices {
+    grid-template-columns: 1fr;
+  }
+  .picker main {
+    padding-top: 24px;
+  }
+}
