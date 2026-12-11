@@ -102,10 +102,14 @@ function updateProgress(){
     const button=node('button',upcoming.title);
     button.onclick=()=>openTaskChat(upcoming.id);
     next.append(button,node('small',new Date(upcoming.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})+(upcoming.time?' · '+upcoming.time:'')));
-  }else next.append(node('p','Sin tareas próximas.'));
+  }else {
+    const add = node('button','＋ Añadir una tarea');
+    add.onclick = () => addTask(selected);
+    next.append(node('p','Sin tareas próximas.'), add);
+  }
   const visible=tasks.filter(t=>t.date.startsWith(key(month).slice(0,7)));
   const done=visible.filter(t=>t.done).length;
-  $('#counter').textContent=done+' de '+visible.length+' completadas';
+  $('#counter').textContent=visible.length ? done+' de '+visible.length+' completadas' : 'Aún no hay tareas este mes';
   $('#progress').max=visible.length||1;
   $('#progress').value=done;
   paintStreak();

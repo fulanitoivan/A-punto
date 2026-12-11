@@ -1,0 +1,290 @@
+.workspace .desk-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: clamp(12px, 1.3vw, 20px);
+  border: 1px solid #d5ccba;
+  border-radius: 23px;
+  background: #fffdf6;
+  box-shadow:
+    0 4px #e6decb,
+    0 12px 28px #392d1910;
+}
+.workspace .desk-panel h2 {
+  display: block;
+  margin: 0;
+  font-size: clamp(1.45rem, 2vw, 2rem);
+  line-height: 1.15;
+}
+.desk-panel h2 span {
+  color: var(--red);
+}
+.workspace .desk-panel nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.desk-panel nav .desk-launch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  position: relative;
+  grid-column: 1/-1;
+  min-height: 108px;
+  padding: 13px 15px;
+  border-radius: 15px;
+  overflow: hidden;
+  color: #fff9ed;
+  background:
+    radial-gradient(ellipse at 74% -55%, #687469, transparent 68%), #292c28;
+  box-shadow: 0 3px #101610;
+  text-decoration: none;
+}
+.desk-launch strong {
+  font-size: 1.04rem;
+  letter-spacing: -0.03em;
+  grid-row: 2;
+}
+.desk-panel nav .desk-arrow {
+  grid-row: 2;
+  font-size: 1.15rem;
+  color: #ffe4aa;
+}
+.desk-panel nav .desk-files {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 40px;
+  perspective: 220px;
+}
+.desk-files i {
+  position: absolute;
+  width: 37px;
+  height: 26px;
+  bottom: 2px;
+  left: 2px;
+  background: #f69079;
+  border-radius: 2px 6px 5px 5px;
+  box-shadow:
+    inset 0 1px #fff8,
+    0 2px #ad5b4b,
+    0 4px 5px #0004;
+  transform: rotate(-13deg) skewY(-6deg);
+}
+.desk-files i:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -4px;
+  width: 15px;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+  background: inherit;
+}
+.desk-files i:nth-child(2) {
+  left: 10px;
+  bottom: 5px;
+  background: #d3b6ec;
+  transform: rotate(-5deg);
+  box-shadow: 0 2px #936ca6;
+}
+.desk-files i:last-child {
+  left: 18px;
+  bottom: 6px;
+  background: #f3c35f;
+  transform: rotate(8deg);
+  box-shadow:
+    inset 0 1px #fff8,
+    0 2px #af8234;
+}
+.workspace .desk-panel nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 8px;
+  line-height: 1.2;
+  font-size: 0.81rem;
+  font-weight: 700;
+  text-align: left;
+  background: #e8e2f4;
+  border: 1px solid #dbd2e7;
+  border-radius: 12px;
+}
+.workspace .desk-panel nav #rail-focus {
+  background: #e2ede3;
+  border-color: #cedfd0;
+}
+.desk-panel nav .desk-glyph {
+  position: relative;
+  display: block;
+  width: 19px;
+  height: 17px;
+  border: 2px solid currentColor;
+}
+.desk-panel .bubble {
+  color: #755291;
+  border-radius: 6px;
+}
+.bubble:after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  background: #e8e2f4;
+  transform: skewY(-30deg);
+}
+.desk-panel nav .dial {
+  color: #476c52;
+  border-radius: 50%;
+  height: 19px;
+}
+.dial:after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 7px;
+  height: 6px;
+  width: 4px;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+}
+.workspace .desk-panel .next-task,
+.workspace .desk-panel .progress {
+  display: block;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid #dfd7c8;
+  border-radius: 14px;
+  background: #faf6eb;
+  transform: none;
+  width: auto;
+}
+.desk-panel h3 {
+  font-size: 0.87rem;
+  font-weight: 760;
+  letter-spacing: 0;
+  margin: 0 0 5px;
+}
+.desk-panel .next-task button {
+  color: #3f5846;
+  font-size: 0.88rem;
+}
+.workspace .desk-panel .streak-badge {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 9px 12px;
+  text-align: left;
+  background: linear-gradient(110deg, #ffefd8, #fff6e9);
+  border: 1px solid #ebd2b7;
+  border-radius: 14px;
+}
+.desk-panel .streak-badge img {
+  filter: drop-shadow(0 3px 2px #ac743e26);
+}
+.desk-panel .streak-badge strong {
+  font-size: 1.45rem;
+}
+.desk-panel .streak-badge b {
+  font-size: 0.82rem;
+}
+.workspace .desk-panel .streak-badge small {
+  display: block;
+}
+.desk-panel .streak-badge i {
+  font-size: 1.4rem;
+}
+.workspace .desk-panel .progress {
+  background: #f3f5ed;
+}
+.desk-panel .progress strong {
+  font-size: 0.83rem;
+  font-weight: 530;
+}
+.desk-panel .progress progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #dce1d4;
+  accent-color: #57745b;
+}
+.desk-panel progress::-webkit-progress-bar {
+  background: #dce1d4;
+}
+.desk-panel progress::-webkit-progress-value {
+  background: #57745b;
+}
+.desk-panel .desk-usage {
+  grid-column: 1/-1;
+  margin: 0;
+  background: #f8f6fa;
+  font-size: 0.86rem;
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  .workspace .desk-panel nav button {
+    font-size: 0.75rem;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 720px) {
+  .workspace .desk-panel {
+    position: static;
+    order: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .desk-panel h2,
+  .desk-panel nav,
+  .workspace .desk-panel .next-task {
+    grid-column: 1/-1;
+  }
+  .workspace .desk-panel .streak-badge {
+    grid-column: auto;
+    grid-template-columns: auto 1fr;
+    padding: 8px;
+    gap: 5px;
+  }
+  .desk-panel .streak-badge img {
+    width: 32px;
+  }
+  .desk-panel .streak-badge i {
+    display: none;
+  }
+  .workspace .desk-panel nav button {
+    align-items: center;
+    flex-direction: row;
+  }
+  .desk-panel nav .desk-launch {
+    min-height: 92px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .desk-files i,
+  .desk-panel nav button {
+    transition: transform 0.28s ease;
+  }
+  .desk-launch:hover .desk-files i:first-child {
+    transform: translateX(-3px) rotate(-23deg);
+  }
+  .desk-launch:hover .desk-files i:last-child {
+    transform: translateX(5px) rotate(16deg);
+  }
+  .desk-panel nav button:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  .workspace .desk-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(208px, 26vw, 245px);
+  }
+}
