@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Enséñale a Punto · A Punto</title>
+    <link rel="icon" href="assets/punto.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="assets/studio.css" />
+    <link rel="stylesheet" href="assets/ensena.css" />
+    <script type="module" src="assets/ensena.js"></script>
+  </head>
+  <body data-page="ensena">
+    <header>
+      <a class="brand" href="index.html"
+        ><img src="assets/punto.svg" alt="" />A Punto</a
+      ><a href="calendario.html">Mi escritorio ↗</a>
+    </header>
+    <main>
+      <section id="cover">
+        <div>
+          <h1>Enséñale<br />a Punto<span>.</span></h1>
+          <p id="subtitle">Hoy tú das la clase.</p>
+        </div>
+        <div id="art" aria-hidden="true"></div>
+      </section>
+      <p id="status" role="status">Abriendo tu biblioteca…</p>
+      <section class="notebook" hidden>
+        <progress
+          max="4"
+          value="1"
+          aria-label="Progreso de la clase"
+        ></progress>
+        <h2 tabindex="-1"></h2>
+        <div id="lesson"></div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -100,7 +100,39 @@ export function mount(stage, page, config) {
     }
   }
   let moving;
-  if (island) {
+  if (page === "ensena") {
+    // A red knitted pupil with a spiral notebook on a small wooden desk.
+    oval(world, lilac, 0, -0.62, 0, 0.85, 0.92, 0.64);
+    oval(world, red, 0, 0.58, 0, 1.05, 0.94, 0.72);
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * Math.PI) / 4;
+      oval(
+        world,
+        red,
+        Math.cos(angle) * 0.85,
+        0.58 + Math.sin(angle) * 0.76,
+        -0.1,
+        0.34,
+        0.38,
+        0.38,
+      );
+    }
+    smile(world, 0.68, 0.69);
+    moving = group(world, -0.76, -0.28, 0);
+    oval(moving, lilac, -0.25, 0.25, 0.1, 0.24, 0.49, 0.25).rotation.z = 0.5;
+    oval(moving, red, -0.46, 0.63, 0.1, 0.23, 0.23, 0.22);
+    oval(world, lilac, 0.82, -0.41, 0.4, 0.24, 0.52, 0.24).rotation.z = 0.7;
+    block(world, 0xbc845c, 0, -0.96, 0.6, 3.35, 0.2, 1.52);
+    for (const x of [-1.34, 1.34])
+      block(world, 0x79543f, x, -1.34, 0.7, 0.21, 0.76, 0.22);
+    const book = group(world, 0, -0.76, 0.86);
+    book.rotation.x = 0.22;
+    block(book, ink, 0, 0, 0, 1.64, 0.12, 0.87);
+    for (const x of [-0.39, 0.39])
+      block(book, cream, x, 0.08, 0, 0.76, 0.1, 0.81);
+    for (let i = 0; i < 4; i++)
+      block(book, lilac, 0, 0.15, -0.27 + i * 0.17, 0.14, 0.05, 0.05);
+  } else if (island) {
     const size = 1 + 0.025 * (config.level - 1);
     oval(world, 0xb27755, 0, -0.8, 0, 2.36 * size, 0.99, 1.9 * size);
     oval(world, 0x80c772, 0, -0.38, 0, 2.46 * size, 0.51, 2 * size);
@@ -260,6 +292,10 @@ export function mount(stage, page, config) {
     const t = ms / 1000;
     world.position.y = 0.075 * Math.sin(t * 1.7);
     world.rotation.y = rotation + 0.14 * Math.sin(t);
+    if (page === "ensena")
+      moving.rotation.z = config.asking
+        ? -0.35 + 0.13 * Math.sin(t * 4)
+        : 0.65 + 0.06 * Math.sin(t * 2);
     if (island) moving.position.x = -1.52 + 0.4 * Math.sin(t * 0.6);
     if (page === "ambiente")
       moving.children.forEach(

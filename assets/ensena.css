@@ -1,0 +1,66 @@
+body[data-page="ensena"] {
+  --tone: #e3daf8;
+}
+.notebook {
+  background:
+    repeating-linear-gradient(transparent 0 29px, #9587a411 29px 30px), #fffdf5;
+  border-radius: 12px 30px 30px 12px;
+  border-left: 9px solid #766092;
+  box-shadow:
+    0 4px #d8d1c3,
+    0 8px #f2eddf,
+    0 11px #d8d1c3;
+  padding: clamp(20px, 4vw, 48px);
+}
+.notebook progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #795ea0;
+}
+.notebook h2 {
+  margin: 22px 0;
+}
+#lesson {
+  display: grid;
+  gap: 15px;
+  animation: appear 0.32s ease-out;
+}
+#lesson label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+#lesson select,
+#lesson textarea {
+  width: 100%;
+  font: inherit;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #a69e96;
+  border-radius: 12px;
+  color: #262222;
+}
+#lesson textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+#lesson .pill {
+  justify-self: start;
+}
+#lesson details {
+  display: block;
+}
+#lesson blockquote {
+  margin: 0;
+  padding: 16px;
+  border-left: 4px solid #8769ae;
+  background: #f2ecfa;
+  font-size: 1.15rem;
+}
+#lesson h3,
+#lesson p {
+  margin: 0;
+}
+#lesson button:disabled {
+  opacity: 0.55;
+}
