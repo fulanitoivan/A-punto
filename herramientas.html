@@ -6,22 +6,55 @@
     <title>Herramientas · A Punto</title>
     <link rel="icon" href="assets/punto.svg" />
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="assets/herramientas.css" />
+    <link rel="stylesheet" href="assets/herramientas.css?v=desk2" />
     <script defer src="assets/herramientas.js"></script>
+    <script defer src="assets/desk-menu.js"></script>
   </head>
   <body class="picker">
-    <header>
+    <header class="calendar-bar desk-bar">
       <a class="brand" href="index.html"
         ><img src="assets/punto.svg" alt="" />A Punto</a
-      ><a href="calendario.html">Calendario ↗</a>
+      >
+      <a class="desk-switch" href="calendario.html">Calendario ↗</a>
+      <details class="calendar-menu">
+        <summary class="menu" aria-label="Menú de navegación">
+          <i></i><i></i>
+        </summary>
+        <nav aria-label="Navegación principal">
+          <a href="index.html">Portada</a>
+          <a href="herramientas.html">Herramientas</a
+          ><a href="planes.html">Planes</a>
+          <a href="calendario.html">Mi escritorio</a>
+        </nav>
+      </details>
     </header>
     <main>
-      <h1>¿Qué quieres<br />hacer hoy<span>?</span></h1>
-      <label class="find"
-        >Buscar herramienta<input
-          type="search"
-          placeholder="Prueba con «tarjetas» o «examen»"
-      /></label>
+      <div class="picker-hero">
+        <div>
+          <h1>¿Qué quieres<br />hacer hoy<span>?</span></h1>
+          <label class="find"
+            >Buscar herramienta<input
+              type="search"
+              placeholder="Prueba con «tarjetas» o «examen»"
+          /></label>
+        </div>
+        <div class="book-stage" aria-hidden="true">
+          <div class="shelf">
+            <div class="volume" style="--i: 0; --cloth: #d65240">
+              <i></i><b>✎</b>
+            </div>
+            <div class="volume" style="--i: 1; --cloth: #8362a3">
+              <i></i><b>✓</b>
+            </div>
+            <div class="volume" style="--i: 2; --cloth: #437765">
+              <i></i><b>▦</b>
+            </div>
+            <div class="volume" style="--i: 3; --cloth: #bd822a">
+              <i></i><b>✦</b>
+            </div>
+          </div>
+        </div>
+      </div>
       <nav aria-label="Elige tu objetivo" class="intents">
         <a href="#estudiar"><b aria-hidden="true">✎</b>Estudiar un tema</a>
         <a href="#examen"><b aria-hidden="true">✓</b>Preparar un examen</a>

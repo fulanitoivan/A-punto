@@ -106,7 +106,17 @@ function createDesk(renderer){
   }
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let visible=false,frame=0,last=0;
+  let targetTurn = 0;
+  let deskTurn = 0;
+  canvas.addEventListener('pointermove', event => {
+    if (motion.matches || event.pointerType !== 'mouse') return;
+    const bounds = canvas.getBoundingClientRect();
+    targetTurn = ((event.clientX - bounds.left) / bounds.width - 0.5) * 0.52;
+  });
+  canvas.addEventListener('pointerleave', () => { targetTurn = 0; });
   function paint(time=0){
+    deskTurn += (targetTurn - deskTurn) * 0.16;
+    scene.rotation.y = motion.matches ? 0 : deskTurn;
     cup.rotation.z=-.055+Math.sin(time)*.036;
     rubber.rotation.z=-.13+Math.sin(time*1.35)*.065;
     rubber.position.y=Math.max(0,Math.sin(time*1.35))*.045;

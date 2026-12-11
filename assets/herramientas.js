@@ -32,6 +32,9 @@ function show() {
       link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   }
+  document.querySelectorAll(".volume").forEach((volume, i) => {
+    volume.classList.toggle("chosen", !query && sections[i] === selected);
+  });
   matches.textContent = query
     ? total
       ? total +

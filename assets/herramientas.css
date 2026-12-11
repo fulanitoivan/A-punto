@@ -153,3 +153,223 @@
     padding-top: 24px;
   }
 }
+
+/* Shared masthead keeps the menu anchored below its trigger at every width. */
+body:is(.picker, .workspace) header.desk-bar {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: min(calc(100% - 24px), 540px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto;
+  padding: 10px 14px 10px 22px;
+  background: #232220;
+  color: white;
+  border-radius: 0 0 23px 23px;
+  z-index: 12;
+}
+.desk-bar .desk-switch {
+  margin-left: auto;
+  color: #fff4ec;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.desk-bar details.calendar-menu {
+  position: static;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.desk-bar summary.menu {
+  display: grid;
+  list-style: none;
+  cursor: pointer;
+}
+.desk-bar summary::-webkit-details-marker {
+  display: none;
+}
+body:is(.picker, .workspace) .desk-bar details:not([open]) nav {
+  display: none;
+}
+body:is(.picker, .workspace) .desk-bar details[open] nav {
+  position: absolute;
+  display: grid;
+  inset: auto 0 auto auto;
+  top: calc(100% + 6px);
+  width: min(245px, 100%);
+  gap: 3px;
+  background: #232220;
+  padding: 10px;
+  border-radius: 17px;
+  box-shadow: 0 12px 30px #28201832;
+}
+.desk-bar details nav :is(a, button) {
+  border-radius: 8px;
+  color: white;
+  background: transparent;
+  padding: 10px 12px;
+  text-align: left;
+}
+.desk-bar details nav :is(a, button):hover {
+  background: #ffffff1a;
+}
+.desk-bar details[open] summary i:first-child {
+  transform: translateY(3.5px) rotate(45deg);
+}
+.desk-bar details[open] summary i:last-child {
+  transform: translateY(-3.5px) rotate(-45deg);
+}
+
+.workspace .desk-content .appintro,
+.picker-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #d5cfbf;
+  border-radius: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: clamp(20px, 3vw, 42px);
+  margin-bottom: 20px;
+  background:
+    radial-gradient(#9f927430 1px, transparent 1.5px) 0 0/13px 13px,
+    #f5eddb;
+  box-shadow: 0 5px #ded7c6;
+}
+.workspace .appintro .rail-art {
+  height: clamp(140px, 16vw, 215px);
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+.workspace .tool-rail {
+  padding-top: 16px;
+}
+.picker-hero {
+  background-color: #f5e4d7;
+}
+.book-stage {
+  perspective: 700px;
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+}
+.shelf {
+  width: clamp(105px, 17vw, 190px);
+  aspect-ratio: 1.55;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(53deg) rotateZ(-24deg);
+}
+.volume {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--i) * 18px))
+    rotateZ(calc((var(--i) - 1) * 5deg));
+  transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.volume i,
+.volume b {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 11px 11px 4px;
+}
+.volume i {
+  background: repeating-linear-gradient(#eee6d0 0 2px, #bfb497 2px 3px);
+  box-shadow:
+    0 3px var(--cloth),
+    0 6px 6px #291b2225;
+}
+.volume b {
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 2px, #ffffff12 3px),
+    var(--cloth);
+  border-left: 9px solid #0002;
+  color: #fff3d9;
+  font-size: 2rem;
+  box-shadow: 0 3px var(--cloth);
+  transform: translate3d(-2px, -7px, 5px);
+}
+.volume.chosen {
+  transform: translate3d(20px, -12px, calc(var(--i) * 18px + 10px))
+    rotateZ(9deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shelf {
+    animation: books-float 5s ease-in-out infinite alternate;
+  }
+  @keyframes books-float {
+    to {
+      transform: translateY(-8px) rotateX(47deg) rotateZ(-19deg);
+    }
+  }
+  .picker section:not([hidden]) .choices {
+    animation: tools-rise 0.32s ease-out;
+  }
+  @keyframes tools-rise {
+    from {
+      opacity: 0.3;
+      transform: translateY(8px);
+    }
+  }
+  .choices a,
+  .intents a,
+  .explore-tools {
+    transition:
+      transform 0.2s,
+      box-shadow 0.2s;
+  }
+  @media (hover: hover) {
+    .choices a:hover,
+    .intents a:hover,
+    .explore-tools:hover {
+      transform: perspective(500px) translateY(-3px) rotateX(2deg);
+      box-shadow: 0 6px 12px #39291b18;
+    }
+  }
+}
+@media (max-width: 720px) {
+  .workspace .tool-rail {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+  .workspace .appintro .rail-art {
+    height: 125px;
+  }
+  .workspace .desk-content .appintro,
+  .picker-hero {
+    grid-template-columns: minmax(0, 1fr) 32%;
+    gap: 3px;
+    padding: 17px;
+  }
+  .picker-hero .find {
+    grid-column: 1/-1;
+  }
+  .picker-hero > div:first-child {
+    display: contents;
+  }
+  .picker-hero h1 {
+    grid-area: 1/1;
+    margin: 0;
+    font-size: clamp(2rem, 8vw, 3.8rem);
+  }
+  .book-stage {
+    grid-area: 1/2;
+    min-height: 125px;
+  }
+  .workspace .desk-content .appintro h1 {
+    font-size: clamp(2rem, 7vw, 3rem);
+  }
+}
