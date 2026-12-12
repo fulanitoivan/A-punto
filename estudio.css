@@ -218,3 +218,32 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 .notes-kit summary {cursor:pointer;font-weight:700}
 .notes-kit p {margin:8px 0;font-size:.85rem}
 .notes-kit button {padding:7px 10px;margin-bottom:4px;border-radius:8px;background:#fff;color:#332840;font-weight:650}
+
+/* On phones, keep navigation and writing in view while messages scroll. */
+@media (max-width: 700px) {
+  #conversation {
+    position: fixed;
+    inset: var(--chat-top, 0) 0 auto;
+    height: var(--chat-height, 100dvh);
+  }
+  #conversation .study-side {
+    display:flex;
+    padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+    background:#f3efe6;
+    border-bottom:1px solid #ded9cc;
+  }
+  #conversation .study-side .brand, #conversation .study-side [data-profile],
+  #conversation .study-top, #conversation .message-quota,
+  #conversation .prompts, #conversation .composer > p:not([role]) { display:none; }
+  #conversation .study-main { grid-template-rows:minmax(0,1fr) auto; }
+  #conversation .mobile-chats { flex:1; min-width:0; padding:0; border:0; }
+  #conversation .mobile-chats label { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  #conversation .mobile-chats select { width:100%; max-width:none; min-width:0; min-height:38px; text-overflow:ellipsis; }
+  #conversation .study-scroll { overscroll-behavior:contain; }
+  #conversation .composer { width:100%; padding:6px 12px max(8px,env(safe-area-inset-bottom)); background:#faf9f5; }
+  #conversation #sendform { padding:7px; gap:5px; align-items:center; }
+  #conversation #message { font-size:16px; max-height:72px; }
+  #conversation .photo-preview { padding:4px 8px; margin-bottom:5px; }
+  #conversation .photo-preview img { width:30px; height:30px; }
+  #conversation .photo-preview img:not([src]) { display:none; }
+}

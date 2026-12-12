@@ -204,6 +204,7 @@ def reserve_usage(db, uid, usage_day, usage_month, cost, message_limit, monthly_
     db.execute("INSERT INTO chat_monthly_usage(owner,month,used) VALUES(?,?,?) ON CONFLICT(owner,month) DO UPDATE SET used=used+excluded.used",(uid,usage_month,cost))
     db.execute("INSERT INTO service_daily_usage(day,used) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET used=used+excluded.used",(usage_day,cost))
     db.execute("INSERT INTO service_monthly_usage(month,used) VALUES(?,?) ON CONFLICT(month) DO UPDATE SET used=used+excluded.used",(usage_month,cost))
+    return used + cost, month_used + cost
 
 
 def refund_usage(db, uid, usage_day, usage_month, cost):
@@ -993,7 +994,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise Problem(429,"Has agotado tus exámenes de hoy. Podrás crear otro mañana.")
                     raise Problem(429,f"Has usado tus {notes_limit} repasos de apuntes de hoy. Se renuevan mañana.")
             cost = min(5, 1 + text_cost + attachment_cost)
-            reserve_usage(db, uid, usage_day, usage_month, cost, message_limit, monthly_limit)
+            used, month_used = reserve_usage(db, uid, usage_day, usage_month, cost, message_limit, monthly_limit)
             if notes:
                 db.execute("INSERT INTO notes_usage VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1", (uid,notes_day))
             if not notes:
@@ -1089,7 +1090,7 @@ class Handler(BaseHTTPRequestHandler):
                            (tid,stored_question,answer,attachment["bytes"] if attachment else None,
                             attachment["mime"] if attachment else None,attachment["name"] if attachment else None))
                 db.execute("DELETE FROM pending_questions WHERE task=?",(tid,))
-                return {"question":stored_question,"answer":answer,"usage":{"used":used+cost,"limit":message_limit,"month_used":month_used+cost,"month_limit":monthly_limit},
+                return {"question":stored_question,"answer":answer,"usage":{"used":used,"limit":message_limit,"month_used":month_used,"month_limit":monthly_limit},
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
                         "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
                         "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
@@ -1104,7 +1105,8 @@ class Handler(BaseHTTPRequestHandler):
                         "file":file_b64 if attachment and not attachment["mime"].startswith("text/") else None,
                         "file_mime":file_mime if attachment else None,"file_name":file_name if attachment else None,
                         "file_text":attachment["text"] if attachment and attachment["mime"].startswith("text/") else None},None
-            except Exception:
+            except Exception as error:
+                print(f"Error interno en {path}: {type(error).__name__}", flush=True)
                 if db.in_transaction:db.rollback()
                 db.execute("DELETE FROM pending_questions WHERE task=? AND question=?",(tid,stored_question))
                 if notes:

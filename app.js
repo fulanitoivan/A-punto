@@ -456,15 +456,14 @@ async function send(message,file=selectedFile){
   let failure='';
   const result=await request('ask',{id:taskId,question,file:file?.data,file_mime:file?.mime,file_name:file?.name},message=>{failure=message;});
   thinking.remove();button.disabled=false;field.disabled=false;fileInput.disabled=false;
-  if(!result){
+  if(!result || result.error){
     const index=task.history.indexOf(userEntry);
     if(index>=0)task.history.splice(index,1);
-    if(failure)chatErrors.set(taskId,failure);
+    if(result?.error || failure)chatErrors.set(taskId,result?.error || failure);
     if(activeId===taskId)renderChat();
     return false;
   }
   if(result.usage)paintMessageQuota(result.usage.used,result.usage.limit,result.usage.month_used,result.usage.month_limit);
-  if(result.error){chatErrors.set(taskId,result.error);if(activeId===taskId)renderChat();return true;}
   task.history.push(['assistant',result.answer,null,null,null,null]);
   if(activeId===taskId)renderChat();
   if(selectedFile===file&&file)clearFile();
@@ -481,6 +480,7 @@ $('#sendform').onsubmit=async e=>{
     else drafts.set(taskId,text);
   }
 };
+let avatar=state.user.avatar;
 render();
 syncChatRoute();
 if(new URLSearchParams(location.search).get("abrir")==="chat") $('#rail-chat').click();
@@ -495,7 +495,7 @@ function showStreak(){
   import('./assets/streak-flame.js').then(({playFlame})=>playFlame(streakDialog)).catch(()=>{});
 }
 $('#streak-badge').onclick=showStreak;
-if(state.study_day?.new_day && !conversation.open)showStreak();
+if(state.study_day?.new_day && !conversation.open && matchMedia("(min-width: 701px)").matches)showStreak();
 
 const calendarMenu=$('.calendar-menu');
 calendarMenu.querySelector('summary').addEventListener('click',event=>{
@@ -518,7 +518,6 @@ $('#message').addEventListener('keydown',e=>{
   }
 });
 const avatars=[['📚','Libros'],['✏️','Lápiz'],['⏰','Reloj'],['⭐','Estrella'],['🎒','Mochila']];
-let avatar=state.user.avatar;
 function paintAvatar(){
   document.querySelectorAll('[data-avatar]').forEach(el=>el.textContent=avatar);
   for(const el of $('#avatars').children)el.setAttribute('aria-pressed',String(el.textContent===avatar));
@@ -580,3 +579,14 @@ $('#preferences').onsubmit=async e=>{
   if($('#conversation').open)renderChat();
   $('#profile-status').textContent='Ajustes guardados.';
 };
+
+const viewport = window.visualViewport;
+if (viewport) {
+  function fitChatToViewport() {
+    conversation.style.setProperty('--chat-height', viewport.height + 'px');
+    conversation.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+  }
+  viewport.addEventListener('resize', fitChatToViewport);
+  viewport.addEventListener('scroll', fitChatToViewport);
+  fitChatToViewport();
+}
