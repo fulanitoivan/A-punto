@@ -256,3 +256,18 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
 }
 #conversation .chat-math:has(.katex-display) {display:block}
 #conversation .chat-math .katex-display {margin:.45em 0}
+
+@media (max-width: 700px) {
+  html:has(#conversation[open]),
+  body:has(#conversation[open]) {
+    overflow:hidden;
+    overscroll-behavior:none;
+    background:#faf9f5;
+  }
+  #conversation::backdrop {
+    background:#faf9f5;
+  }
+  #conversation.keyboard-open .composer {
+    padding-bottom:8px;
+  }
+}

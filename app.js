@@ -625,11 +625,29 @@ $('#preferences').onsubmit=async e=>{
 
 const viewport = window.visualViewport;
 if (viewport) {
+  const mobileChat = matchMedia('(max-width: 700px)');
+  const chatScroll = conversation.querySelector('.study-scroll');
+  let viewportFrame = 0;
   function fitChatToViewport() {
-    conversation.style.setProperty('--chat-height', viewport.height + 'px');
-    conversation.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => {
+      if (!conversation.open || !mobileChat.matches) return;
+      const atEnd = chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 48;
+      const keyboardOpen = document.activeElement === $('#message') &&
+        document.documentElement.clientHeight - viewport.height > 100 && viewport.scale === 1;
+      conversation.style.setProperty('--chat-height', Math.floor(viewport.height) + 'px');
+      conversation.style.setProperty('--chat-top', Math.max(0, viewport.offsetTop) + 'px');
+      conversation.classList.toggle('keyboard-open', keyboardOpen);
+      if (atEnd) chatScroll.scrollTop = chatScroll.scrollHeight;
+    });
   }
   viewport.addEventListener('resize', fitChatToViewport);
   viewport.addEventListener('scroll', fitChatToViewport);
+  conversation.addEventListener('focusin', fitChatToViewport);
+  conversation.addEventListener('focusout', fitChatToViewport);
+  new MutationObserver(fitChatToViewport).observe(conversation, {
+    attributes:true, attributeFilter:['open']
+  });
+  mobileChat.addEventListener('change', fitChatToViewport);
   fitChatToViewport();
 }
