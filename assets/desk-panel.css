@@ -288,3 +288,30 @@
     grid-template-columns: minmax(0, 1fr) clamp(208px, 26vw, 245px);
   }
 }
+
+.chat-shortcut {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  flex-wrap:wrap;
+  margin:0 0 20px;
+  padding:clamp(14px, 2vw, 22px);
+  background:#e9e1f4;
+  border:1px solid #d5c7e4;
+  border-radius:20px;
+  box-shadow:0 4px #d9cfe5;
+}
+.chat-shortcut img {
+  background:#fffaf4;
+  padding:8px;
+  border-radius:14px;
+  box-shadow:0 3px #d7cdde;
+}
+.chat-shortcut h2 {font-size:clamp(1.2rem, 2vw, 1.65rem);letter-spacing:-.04em}
+.chat-shortcut p {color:#62546f;font-size:.92rem}
+.chat-shortcut button {margin-left:auto;background:#292333}
+.chat-shortcut button:hover {background:#453555}
+.chat-shortcut button:disabled {opacity:.65}
+#chat-shortcut-status {width:100%;color:#932f2b}
+.exam-practice {color:#69447c;text-decoration:underline;text-underline-offset:3px;font-size:.85rem}
+@media(max-width:520px){.chat-shortcut button{width:100%;margin:0}}

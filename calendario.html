@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=desk-panel"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=notes-workspace"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
+<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=chat-shortcut"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=notes-workspace"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
 document.documentElement.classList.add('preparing');
 const slowLoad = window.setTimeout(() => {
   const retry = document.createElement('button');
@@ -13,7 +13,7 @@ window.finishView = () => {
   document.querySelector('.retry-view')?.remove();
   document.documentElement.classList.remove('preparing');
 };
-</script><link rel="stylesheet" href="assets/desk-panel.css"><script defer src="assets/desk-menu.js"></script></head>
+</script><link rel="stylesheet" href="assets/desk-panel.css?v=chat-shortcut"><script defer src="assets/desk-menu.js"></script></head>
 <body class="workspace"><header class="calendar-bar desk-bar">
   <a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a>
   <a class="desk-switch" href="herramientas.html">Herramientas ↗</a><details class="calendar-menu">
@@ -26,6 +26,12 @@ window.finishView = () => {
   </details>
 </header>
 <div class="view-loader" role="status">Cargando tu espacio…</div><main class="app-width desk-layout"><div class="desk-content"><p id="checkout-status" class="lead" role="status" hidden></p><section class="appintro"><div><p class="kicker"><span class="dot"></span>Mi espacio de estudio</p><h1>Mi calendario<span>.</span></h1><p class="lead">Elige un día, marca tus tareas y abre el chat para estudiar.</p></div><div class="rail-art"><canvas id="desk-characters" role="img" aria-label="Un portalápices y una goma de borrar modelados en 3D"></canvas></div></section>
+<section class="chat-shortcut" aria-labelledby="chat-shortcut-title">
+  <img src="assets/punto.svg" alt="" width="44" height="44">
+  <div><h2 id="chat-shortcut-title">Resuelve una duda</h2><p>«Explícame este ejercicio»</p></div>
+  <button type="button" class="cta" id="rail-chat">Abrir chat ↗</button>
+  <p id="chat-shortcut-status" role="status" hidden></p>
+</section>
 <section class="planner paperbook" aria-label="Calendario mensual"><div class="binding" aria-hidden="true"></div><div class="plannerbar"><div><p class="minor">Calendario mensual</p><h2 id="period"></h2></div><div class="toolbar"><button id="prev" aria-label="Mes anterior">‹</button><button id="today">Hoy</button><button id="next" aria-label="Mes siguiente">›</button><button class="cta" id="add">＋ Añadir tarea</button></div></div><div class="monthgrid" id="month"></div><div class="legend"><span>Deberes</span><span>Examen</span><span>Estudio</span></div></section>
 <section class="day-detail" id="day-detail" hidden><div class="detail-title"><h2 id="day-title"></h2><button id="new-day">＋ Añadir tarea</button></div><div id="day-items"></div></section><p class="storage">Tus tareas y conversaciones se guardan en tu cuenta privada.</p></div><aside class="tool-rail desk-panel" aria-labelledby="desk-panel-title">
   <h2 id="desk-panel-title">Mi escritorio<span aria-hidden="true">.</span></h2>
@@ -34,7 +40,6 @@ window.finishView = () => {
       <span class="desk-files" aria-hidden="true"><i></i><i></i><i></i></span>
       <strong>Elegir herramienta</strong><span class="desk-arrow" aria-hidden="true">↗</span>
     </a>
-    <button id="rail-chat"><span aria-hidden="true" class="desk-glyph bubble"></span>Chat de estudio</button>
     <button id="rail-focus"><span aria-hidden="true" class="desk-glyph dial"></span>Concentración</button>
   </nav>
   <section class="next-task"><h3>Próxima tarea</h3><div id="next-up"></div></section>
@@ -60,7 +65,7 @@ window.finishView = () => {
     <div class="prompts"><button>Explícame el tema</button><button>Hazme preguntas para practicar</button><button>Ayúdame a dividirlo en pasos</button></div><p>Gemini · Tutor de estudio con IA · Adjunta imágenes o documentos de hasta 20 MB; se envían a Gemini para responder.</p></div>
   </div>
 </dialog>
-<dialog id="start-chat" aria-labelledby="start-chat-title"><h2 id="start-chat-title">Tu primer chat</h2><p>Añade una tarea para abrir su conversación.</p><div class="actions"><button id="dismiss-start">Volver</button><button class="cta" id="start-task">Añadir tarea</button></div></dialog><dialog id="profile" aria-labelledby="profile-title"><div class="profile-cover"><div class="binding" aria-hidden="true"></div><span class="profile-portrait" data-avatar aria-hidden="true"></span><div><h2 id="profile-title">Mi perfil</h2><p id="profile-email"></p></div><button id="close-profile" aria-label="Cerrar perfil">×</button></div>
+<dialog id="profile" aria-labelledby="profile-title"><div class="profile-cover"><div class="binding" aria-hidden="true"></div><span class="profile-portrait" data-avatar aria-hidden="true"></span><div><h2 id="profile-title">Mi perfil</h2><p id="profile-email"></p></div><button id="close-profile" aria-label="Cerrar perfil">×</button></div>
 <div class="profile-body"><div class="profile-billing"><div><span>Plan actual</span><strong id="profile-plan">Gratuito</strong><small id="profile-messages-left"></small></div><a href="planes.html">Ver planes ↗</a><button type="button" id="billing-manage" hidden>Gestionar suscripción</button></div><div class="profile-stats"><div><strong id="profile-count"></strong>Tareas</div><div><strong id="profile-done"></strong>Completadas</div><div><strong id="profile-streak-count">0</strong>Días de racha</div></div><div class="streak-history"><span>Últimos 7 días</span><div id="streak-week" aria-label="Actividad de los últimos siete días"></div></div>
 <fieldset><legend>Mi avatar</legend><div id="avatars"></div></fieldset><form id="preferences" novalidate>
 <label>Alias <small>(opcional)</small><input type="text" name="alias" maxlength="32" autocomplete="off" placeholder="Cómo quieres aparecer"></label>

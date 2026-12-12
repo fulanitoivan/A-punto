@@ -145,7 +145,14 @@ function displayDay(){
   const entries=tasks.filter(t=>t.date===selected).sort((a,b)=>a.time.localeCompare(b.time));
   for(const t of entries){
     const card=node('article',undefined,'event'+(t.done?' done':''));
-    card.dataset.kind=t.kind;renderTask(card,t);list.append(card);
+    card.dataset.kind=t.kind;
+    renderTask(card,t);
+    if(t.kind==='Examen'){
+      const practice=node('a','Practicar con un simulacro ↗','exam-practice');
+      practice.href='examen.html';
+      card.append(practice);
+    }
+    list.append(card);
   }
   if(!entries.length)list.append(node('p','Tienes este día libre.'));
 }
@@ -342,16 +349,29 @@ conversation.addEventListener('cancel',event=>{
   event.preventDefault();
   closeTaskChat();
 });
-$('#rail-chat').onclick=()=>{
-  const task=tasks.find(t=>t.id===activeId)||tasks.find(t=>t.history.length)||tasks[0];
-  if(task)openTaskChat(task.id);
-  else $('#start-chat').showModal();
+const chatShortcut = $('#rail-chat');
+chatShortcut.onclick = async () => {
+  const title = 'Dudas de estudio';
+  let task = tasks.find(item => item.title === title && item.kind === 'Estudio');
+  if (!task) {
+    const status = $('#chat-shortcut-status');
+    status.hidden = true;
+    chatShortcut.disabled = true;
+    try {
+      task = await request('tasks', {title, date:key(new Date()), kind:'Estudio', time:''}, message => {
+        status.textContent = message;
+        status.hidden = false;
+      });
+      if (!task) return;
+      tasks.push(task);
+      render();
+    } finally {
+      chatShortcut.disabled = false;
+    }
+  }
+  openTaskChat(task.id);
 };
-$('#dismiss-start').onclick=()=>$('#start-chat').close();
-$('#start-task').onclick=()=>{$('#start-chat').close();addTask(selected,true);};
-let chatAfterSave=false;
-function addTask(date,fromChat=false){
-  chatAfterSave=fromChat;
+function addTask(date){
   $('#task-feedback').textContent='';
   const f=$('#taskform');f.reset();f.elements.date.value=date;
   f.elements.time.value='';
@@ -378,7 +398,7 @@ $('#taskform').onsubmit=async e=>{
   submit.disabled=false;
   if(!task)return;
   month=firstOf(date);selected=data.date;
-  tasks.push(task);$('#day-detail').hidden=false;$('#taskdialog').close();render();if(chatAfterSave)openTaskChat(task.id);
+  tasks.push(task);$('#day-detail').hidden=false;$('#taskdialog').close();render();
 };
 let selectedFile=null;
 const fileInput=$('#photo-input'),filePreview=$('#photo-preview');
