@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=chat-keyboard"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=chat-keyboard"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
+<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=desk-agenda"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=chat-keyboard"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
 document.documentElement.classList.add('preparing');
 const slowLoad = window.setTimeout(() => {
   const retry = document.createElement('button');
@@ -13,7 +13,7 @@ window.finishView = () => {
   document.querySelector('.retry-view')?.remove();
   document.documentElement.classList.remove('preparing');
 };
-</script><link rel="stylesheet" href="assets/desk-panel.css?v=chat-shortcut"><script defer src="assets/desk-menu.js"></script><link rel="stylesheet" href="assets/vendor/katex/katex.min.css"></head>
+</script><link rel="stylesheet" href="assets/desk-panel.css?v=agenda"><script defer src="assets/desk-menu.js"></script><link rel="stylesheet" href="assets/vendor/katex/katex.min.css"></head>
 <body class="workspace"><header class="calendar-bar desk-bar">
   <a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a>
   <a class="desk-switch" href="herramientas.html">Herramientas ↗</a><details class="calendar-menu">
@@ -42,13 +42,15 @@ window.finishView = () => {
     </a>
     <button id="rail-focus"><span aria-hidden="true" class="desk-glyph dial"></span>Concentración</button>
   </nav>
-  <section class="next-task"><h3>Próxima tarea</h3><div id="next-up"></div></section>
+  <section class="desk-agenda" aria-label="Agenda y progreso">
+    <div class="next-task"><h3>Próxima tarea</h3><div id="next-up"></div></div>
+    <div class="progress"><h3>Progreso del mes</h3><strong id="counter"></strong><progress id="progress" max="1" value="0" aria-label="Tareas completadas este mes"></progress></div>
+  </section>
   <button type="button" class="streak-badge" id="streak-badge">
-    <img src="assets/racha-boli.svg" alt="" width="44" height="44">
-    <span><strong id="streak-count">0</strong> <b id="streak-copy">días seguidos</b><small>Ver mi racha</small></span>
+    <img src="assets/racha-boli.svg" alt="" width="34" height="34">
+    <span><strong id="streak-count">0</strong> <b id="streak-copy">días seguidos</b></span>
     <i aria-hidden="true">›</i>
   </button>
-  <div class="progress"><h3>Progreso del mes</h3><strong id="counter"></strong><progress id="progress" max="1" value="0" aria-label="Tareas completadas este mes"></progress></div>
   <details class="desk-usage"><summary>Uso del tutor</summary><div class="desk-usage-body"><p>Plan <strong id="desk-usage-plan">—</strong></p><dl><div><dt>Disponible hoy</dt><dd id="desk-usage-day">—</dd></div><div><dt>Disponible este mes</dt><dd id="desk-usage-month">—</dd></div></dl><small>Las consultas largas y los adjuntos consumen más.</small><a href="planes.html">Ver planes ↗</a></div></details>
 </aside></main><dialog id="conversation" aria-labelledby="context">
   <aside class="study-side">

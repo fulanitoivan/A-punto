@@ -94,8 +94,10 @@ function paintWeek(){
     host.append(cell);
   }
 }
+const STUDY_CHAT_TITLE = 'Dudas de estudio';
 function updateProgress(){
-  const upcoming=tasks.filter(t=>!t.done && t.date>=key(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+  const plannedTasks = tasks.filter(task => task.title !== STUDY_CHAT_TITLE || task.kind !== 'Estudio');
+  const upcoming=plannedTasks.filter(t=>!t.done && t.date>=key(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
   const next=$('#next-up');
   next.replaceChildren();
   if(upcoming){
@@ -107,9 +109,10 @@ function updateProgress(){
     add.onclick = () => addTask(selected);
     next.append(node('p','Sin tareas próximas.'), add);
   }
-  const visible=tasks.filter(t=>t.date.startsWith(key(month).slice(0,7)));
+  const visible=plannedTasks.filter(t=>t.date.startsWith(key(month).slice(0,7)));
   const done=visible.filter(t=>t.done).length;
   $('#counter').textContent=visible.length ? done+' de '+visible.length+' completadas' : 'Aún no hay tareas este mes';
+  $('#progress').hidden=!visible.length;
   $('#progress').max=visible.length||1;
   $('#progress').value=done;
   paintStreak();
@@ -379,7 +382,7 @@ conversation.addEventListener('cancel',event=>{
 });
 const chatShortcut = $('#rail-chat');
 chatShortcut.onclick = async () => {
-  const title = 'Dudas de estudio';
+  const title = STUDY_CHAT_TITLE;
   let task = tasks.find(item => item.title === title && item.kind === 'Estudio');
   if (!task) {
     const status = $('#chat-shortcut-status');
