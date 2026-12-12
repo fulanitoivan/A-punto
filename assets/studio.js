@@ -1,4 +1,5 @@
 import { mixer } from "./ambiente.js";
+import { asignaturas, suggest, universidades } from "./catalogo-estudio.js";
 const $ = (s) => document.querySelector(s),
   root = $("#content"),
   status = $("#status"),
@@ -134,6 +135,8 @@ function subjects() {
   subject.maxLength = 100;
   const school = el(el(search, "label", "Universidad o instituto (opcional)"), "input");
   school.maxLength = 120;
+  suggest(subject, [...state.subjects, ...asignaturas], "apunto-subjects");
+  suggest(school, universidades, "apunto-centers");
   const submit = el(search, "button", "Buscar apuntes", "pill");
   submit.type = "submit";
   const quota = el(lookup, "small");
