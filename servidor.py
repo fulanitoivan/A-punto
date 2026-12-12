@@ -214,6 +214,51 @@ def refund_usage(db, uid, usage_day, usage_month, cost):
     db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-?) WHERE month=?",(cost,usage_month))
 
 
+def search_study_material(db, user, data):
+    subject = field(data, "subject", 100)
+    center = data.get("center", "")
+    if not isinstance(center, str) or len(center) > 120:
+        raise Problem(400, "Revisa el nombre del centro.")
+    api_key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
+    if not api_key:
+        raise Problem(503, "La búsqueda automática aún no está disponible.")
+    terms = [subject.replace('"', ' ').strip(), center.replace('"', ' ').strip()]
+    query = " ".join(f'"{term}"' for term in terms if term) + " apuntes"
+    params = urlencode({"q": query, "count": 12, "country": "ES", "safesearch": "strict",
+                        "text_decorations": "false", "result_filter": "web"})
+    request = Request("https://api.search.brave.com/res/v1/web/search?" + params,
+                      headers={"Accept": "application/json", "X-Subscription-Token": api_key})
+    today = date.today().isoformat()
+    month = today[:7]
+    uid, plan = user["id"], user["plan"]
+    db.execute("BEGIN IMMEDIATE")
+    reserve_usage(db, uid, today, month, 1, MESSAGE_LIMITS.get(plan, 9), MONTHLY_MESSAGE_LIMITS.get(plan, 108))
+    db.commit()
+    try:
+        with urlopen(request, timeout=10) as response:
+            payload = json.loads(response.read(512_000))
+    except (URLError, TimeoutError, OSError, ValueError):
+        refund_usage(db, uid, today, month, 1)
+        db.commit()
+        raise Problem(503, "La búsqueda no está disponible ahora. Puedes reintentarlo sin perder créditos.")
+
+    results = []
+    seen = set()
+    for item in payload.get("web", {}).get("results", []):
+        url = item.get("url", "")
+        try:
+            address = urlsplit(url)
+        except ValueError:
+            continue
+        if address.scheme != "https" or not address.hostname or url in seen:
+            continue
+        seen.add(url)
+        results.append({"title": item.get("title", "")[:220] or address.hostname,
+                        "url": url, "source": address.hostname,
+                        "description": item.get("description", "")[:320]})
+    return {"results": results[:8]}
+
+
 def lesson_answer(user, task, question, history, attachment=None, study=False, grade_validator=None):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -607,6 +652,8 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/study-search":
+            return search_study_material(db, current_user, data), None
         if path == "/api/teach":
             pack_id = data.get("pack")
             topic = field(data, "topic", 180)

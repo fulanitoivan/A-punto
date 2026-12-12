@@ -242,3 +242,6 @@ main nav a {
 .notes-lookup label {display:grid;gap:4px;flex:1;min-width:min(100%,160px)}
 .notes-lookup input {min-width:0;width:100%}
 .notes-lookup small {display:block;margin-bottom:8px}
+.lookup-results article {margin:10px 0;padding:14px;overflow-wrap:anywhere}
+.lookup-results a {font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.lookup-results small {color:#57634f;margin:3px 0}
