@@ -1,6 +1,6 @@
 const story = document.querySelector(".garden-story");
 const frame = story.querySelector(".garden-frame");
-const board = story.querySelector(".garden-board");
+
 const bed = story.querySelector(".garden-stalks");
 const svg = (name, attributes, parent) => {
   const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -59,7 +59,7 @@ const plants = [
     );
   }
   const flower = svg("use", { href: "#blossom", fill: color }, root);
-  return { stem, flower, bend, height };
+  return { root, x, y, stem, flower, bend, height };
 });
 const captions = [...story.querySelectorAll(".garden-lines>div")];
 const dots = [...story.querySelectorAll(".garden-dots i")];
@@ -74,7 +74,7 @@ const smooth = (n) => {
 let scheduled = false;
 function draw() {
   scheduled = false;
-  const animate = !motion.matches && board.offsetHeight + 32 < innerHeight;
+  const animate = !motion.matches;
   story.classList.toggle("animated", animate);
   const p = animate
     ? clamp(
@@ -82,7 +82,15 @@ function draw() {
           Math.max(1, story.offsetHeight - frame.offsetHeight),
       )
     : 1;
-  plants.forEach(({ stem, flower, bend, height }, i) => {
+  const meadow = bed.ownerSVGElement.getBoundingClientRect();
+  const proportion = meadow.width
+    ? meadow.height / 420 / (meadow.width / 640)
+    : 1;
+  plants.forEach(({ root, x, y, stem, flower, bend, height }, i) => {
+    root.setAttribute(
+      "transform",
+      `translate(${x} ${y}) scale(${proportion} 1)`,
+    );
     const growth = 0.08 + 0.92 * smooth((p - 0.025 * (i % 4)) / 0.7);
     stem.setAttribute("transform", `scale(${0.55 + 0.45 * growth} ${growth})`);
     flower.setAttribute(
@@ -90,14 +98,26 @@ function draw() {
       `translate(${bend * (0.55 + 0.45 * growth)} ${-height * growth}) scale(${smooth((p - 0.28 - 0.035 * (i % 4)) / 0.32)})`,
     );
   });
-  const stage = p < 0.27 ? 0 : p < 0.66 ? 1 : 2;
+  const stage = p < 0.28 ? 0 : p < 0.53 ? 1 : 2;
+  const starts = [0, 0.28, 0.53];
+  const ends = [0.28, 0.53, 0.76];
   captions.forEach((caption, i) => {
-    const active = !animate || i === stage;
-    caption.style.opacity = active ? "1" : "0";
+    const enter = i === 0 ? 1 : smooth((p - starts[i]) / 0.065);
+    const leave = smooth((p - ends[i] + 0.055) / 0.055);
+    const visibility = animate ? enter * (1 - leave) : 1;
+    const active = !animate || (i === stage && visibility > 0);
+    caption.style.opacity = visibility;
+    caption.style.transform = animate
+      ? `translateY(${(1 - enter) * 32 - leave * 22}px)`
+      : "";
     caption.setAttribute("aria-hidden", String(!active));
     dots[i].classList.toggle("active", i === stage);
   });
-  const reveal = smooth((p - 0.65) / 0.14);
+  const reveal = smooth((p - 0.72) / 0.12);
+  story.style.setProperty("--chat-in", reveal);
+  story.style.setProperty("--journey", p);
+  story.querySelector(".garden-caption").style.pointerEvents =
+    animate && reveal > 0.5 ? "none" : "";
   chat.style.opacity = reveal;
   chat.style.transform = `perspective(750px) translateY(${(1 - reveal) * 52}px) rotateX(${(1 - reveal) * 13}deg)`;
   chat.setAttribute("aria-hidden", String(!reveal));

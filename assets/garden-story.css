@@ -161,3 +161,108 @@
     transition: opacity 0.22s ease-out;
   }
 }
+
+/* The copy and conversation share one stage; the meadow grows around them. */
+.garden-story.animated {
+  height: 300svh;
+  background: #f9f7ed;
+}
+.garden-story.animated .garden-frame {
+  width: 100%;
+  height: max(100svh, 360px);
+  min-height: 0;
+  align-content: stretch;
+  top: min(0px, calc(100svh - 360px));
+}
+.animated .garden-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(ellipse at 70% 8%, #fff5d5 0, transparent 58%),
+    linear-gradient(180deg, #e1efea, #f3f4dc 70%, #deebce);
+}
+.animated .garden-caption,
+.animated .garden-window {
+  grid-area: 1/1;
+}
+.animated .garden-caption {
+  align-self: center;
+  justify-self: center;
+  z-index: 2;
+  text-align: center;
+  width: min(90%, 820px);
+  margin-bottom: clamp(72px, 17vh, 155px);
+  opacity: calc(1 - var(--chat-in, 0));
+}
+.animated .garden-caption .kicker {
+  justify-content: center;
+}
+.animated .garden-lines h2 {
+  font-size: clamp(2.8rem, 7.8vw, 7.8rem);
+  margin: 0.23em 0;
+  letter-spacing: -0.08em;
+}
+.animated .garden-lines p {
+  margin-inline: auto;
+  font-size: clamp(1rem, 1.65vw, 1.35rem);
+  max-width: 38ch;
+  text-wrap: balance;
+}
+.animated .garden-lines > div {
+  transition: none;
+}
+.animated .garden-dots {
+  justify-content: center;
+}
+.animated .garden-window {
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  aspect-ratio: auto;
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.animated .garden-bed {
+  height: clamp(190px, 42vh, 410px);
+  width: 100%;
+  top: auto;
+  bottom: 0;
+}
+.animated .garden-chat {
+  width: min(87%, 460px);
+  margin: 0 0 min(10vh, 80px);
+  padding: clamp(17px, 3vw, 30px);
+  border-radius: 23px;
+  font-size: clamp(0.9rem, 1.5vw, 1.08rem);
+  box-shadow:
+    0 6px #ded7c9,
+    0 22px 50px #334e382b;
+}
+.animated .garden-question {
+  margin-top: 20px;
+}
+@media (min-width: 900px) {
+  .animated .garden-bed {
+    left: 50%;
+    width: max(100%, 1000px);
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 720px) {
+  .animated .garden-bed {
+    width: 160%;
+    left: -30%;
+  }
+  .animated .garden-caption {
+    margin-bottom: 12vh;
+  }
+}
