@@ -108,7 +108,7 @@ function form(fields, label, submit) {
 }
 function subjects() {
   $("#subtitle").textContent =
-    "Organiza tus tareas, apuntes y exámenes en carpetas.";
+    "Guarda tus apuntes, tareas y exámenes por asignatura.";
   form(
     '<input name="name" aria-label="Asignatura" maxlength="48" placeholder="Nombre de la asignatura" required>',
     "Crear carpeta",
@@ -136,7 +136,14 @@ function subjects() {
   school.maxLength = 120;
   const submit = el(search, "button", "Buscar apuntes", "pill");
   submit.type = "submit";
-  el(lookup, "small", "Cada búsqueda usa 1 crédito. La asignatura y el centro se envían a Brave Search.");
+  const quota = el(lookup, "small");
+  const paintQuota = () => {
+    const {used, limit} = state.search_quota;
+    quota.textContent = limit === null ? "Cada búsqueda usa 1 crédito." :
+      `${Math.max(0, limit - used)} de ${limit} búsquedas disponibles este mes · 1 crédito por búsqueda`;
+  };
+  paintQuota();
+  el(lookup, "small", "La asignatura y el centro se envían a Brave Search.");
   const searchStatus = el(lookup, "p");
   searchStatus.setAttribute("role", "status");
   const results = el(lookup, "div", "", "lookup-results");
@@ -149,6 +156,8 @@ function subjects() {
     results.replaceChildren();
     try {
       const data = await api("study-search", { subject: name, center: school.value.trim() });
+      state.search_quota = data.quota;
+      paintQuota();
       searchStatus.textContent = data.results.length
         ? "Resultados de la búsqueda"
         : "No encontramos resultados. Prueba con un nombre de asignatura más corto o sin el centro.";
@@ -161,6 +170,15 @@ function subjects() {
         title.rel = "noopener noreferrer";
         el(copy, "small", result.source);
         el(copy, "p", result.description);
+        if (state.subjects.length) {
+          const folder = folderSelect(card);
+          button(card, "Guardar apunte", async () => {
+            await saveNote({folder:folder.value, title:result.title, url:result.url});
+            searchStatus.textContent = "Apunte guardado en " + folder.value + ".";
+          });
+        } else {
+          el(card, "small", "Crea una carpeta para guardar este enlace.");
+        }
       }
     } catch (error) {
       searchStatus.textContent = error.message;
@@ -169,6 +187,19 @@ function subjects() {
     }
   });
   subject.value = selected;
+  function folderSelect(parent) {
+    const field = el(parent, "select");
+    field.setAttribute("aria-label", "Carpeta para guardar");
+    for (const name of state.subjects) field.add(new Option(name, name));
+    if (selected) field.value = selected;
+    return field;
+  }
+  async function saveNote(note) {
+    const saved = await api("saved-note", note);
+    state.saved_notes = state.saved_notes.filter(item => item.folder !== saved.folder || item.url !== saved.url);
+    state.saved_notes.push(saved);
+    draw();
+  }
   function draw() {
     folders.replaceChildren();
     list.replaceChildren();
@@ -186,14 +217,55 @@ function subjects() {
       el(
         b,
         "small",
-        matches.length +
+        matches.length + state.saved_notes.filter(note => note.folder === name).length +
           " materiales · " +
           Math.floor(matches.reduce((n, t) => n + (t.seconds || 0), 0) / 60) +
           " min",
       );
     }
+    if (selected) {
+      el(list, "h2", selected);
+      const add = el(list, "form", "", "save-note-form");
+      const title = el(el(add, "label", "Título del apunte"), "input");
+      title.required = true;
+      title.maxLength = 220;
+      const url = el(el(add, "label", "Enlace al apunte"), "input");
+      url.type = "url";
+      url.required = true;
+      url.maxLength = 2048;
+      const save = el(add, "button", "Añadir enlace", "pill");
+      save.type = "submit";
+      add.onsubmit = async event => {
+        event.preventDefault();
+        if (save.disabled) return;
+        save.disabled = true;
+        try {
+          await saveNote({folder:selected, title:title.value, url:url.value});
+          status.textContent = "Enlace guardado.";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          save.disabled = false;
+        }
+      };
+    }
+    const saved = state.saved_notes.filter(note => note.folder === selected);
+    for (const note of saved) {
+      const row = el(list, "article", "", "saved-note");
+      const copy = el(row, "div");
+      el(copy, "small", "Apunte guardado");
+      const anchor = el(copy, "a", note.title);
+      anchor.href = note.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      button(row, "Quitar enlace", async () => {
+        await api("saved-note", {...note, remove:true});
+        state.saved_notes = state.saved_notes.filter(item => item !== note);
+        draw();
+      });
+    }
     const current = items.filter((t) => owner(t) === selected);
-    if (!current.length)
+    if (!current.length && !saved.length)
       el(
         list,
         "p",

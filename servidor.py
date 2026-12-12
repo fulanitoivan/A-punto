@@ -65,6 +65,9 @@ def initialize():
             kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS focus_sessions(
             token TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(id), seconds INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS saved_notes(
+            owner INTEGER NOT NULL, folder TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL,
+            PRIMARY KEY(owner,folder,url), FOREIGN KEY(owner,folder) REFERENCES subjects(owner,name));
         CREATE TABLE IF NOT EXISTS subjects(owner INTEGER,name TEXT,PRIMARY KEY(owner,name));
         CREATE TABLE IF NOT EXISTS study_links(owner INTEGER,kind TEXT,item TEXT,subject TEXT,PRIMARY KEY(owner,kind,item));
         CREATE TABLE IF NOT EXISTS island_layout(owner INTEGER PRIMARY KEY,layout TEXT);
@@ -214,6 +217,17 @@ def refund_usage(db, uid, usage_day, usage_month, cost):
     db.execute("UPDATE service_monthly_usage SET used=MAX(0,used-?) WHERE month=?",(cost,usage_month))
 
 
+FREE_STUDY_SEARCHES = 5
+
+
+def study_search_usage(db, uid, plan):
+    month = datetime.now(ZoneInfo("Europe/Madrid")).strftime("%Y-%m")
+    period = "search:" + month
+    row = db.execute("SELECT used FROM notes_usage WHERE owner=? AND day=?", (uid, period)).fetchone()
+    used = row["used"] if row else 0
+    return period, {"used": used, "limit": FREE_STUDY_SEARCHES if plan == "free" else None}
+
+
 def search_study_material(db, user, data):
     subject = field(data, "subject", 100)
     center = data.get("center", "")
@@ -232,13 +246,18 @@ def search_study_material(db, user, data):
     month = today[:7]
     uid, plan = user["id"], user["plan"]
     db.execute("BEGIN IMMEDIATE")
+    period, quota = study_search_usage(db, uid, plan)
+    if quota["limit"] is not None and quota["used"] >= quota["limit"]:
+        raise Problem(429, "Has usado las 5 búsquedas gratis de este mes. Se renuevan el día 1.")
     reserve_usage(db, uid, today, month, 1, MESSAGE_LIMITS.get(plan, 9), MONTHLY_MESSAGE_LIMITS.get(plan, 108))
+    db.execute("INSERT INTO notes_usage VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1", (uid, period))
     db.commit()
     try:
         with urlopen(request, timeout=10) as response:
             payload = json.loads(response.read(512_000))
     except (URLError, TimeoutError, OSError, ValueError):
         refund_usage(db, uid, today, month, 1)
+        db.execute("UPDATE notes_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?", (uid, period))
         db.commit()
         raise Problem(503, "La búsqueda no está disponible ahora. Puedes reintentarlo sin perder créditos.")
 
@@ -256,7 +275,7 @@ def search_study_material(db, user, data):
         results.append({"title": item.get("title", "")[:220] or address.hostname,
                         "url": url, "source": address.hostname,
                         "description": item.get("description", "")[:320]})
-    return {"results": results[:8]}
+    return {"results": results[:8], "quota": {"used": quota["used"] + 1, "limit": quota["limit"]}}
 
 
 def lesson_answer(user, task, question, history, attachment=None, study=False, grade_validator=None):
@@ -452,7 +471,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/studio":
             try:
                 with closing(connect()) as db:
-                    uid=self.user(db)["id"]
+                    user=self.user(db)
+                    uid=user["id"]
                     stats=study_stats(db,uid)
                     stats["uid"]=uid
                     stats["tasks"]=[dict(r) for r in db.execute("SELECT id,title,kind,date,time,done,(SELECT COALESCE(SUM(seconds),0) FROM focus_sessions WHERE task=tasks.id) AS seconds FROM tasks WHERE owner=? ORDER BY date,time",(uid,))]
@@ -465,6 +485,8 @@ class Handler(BaseHTTPRequestHandler):
                         if not isinstance(info,dict):
                             info={}
                         stats["packs"].append(dict(id=str(row["id"]),title=row["title"],exam=bool(info.get("short")),subject=info.get("subject","")))
+                    stats["search_quota"] = study_search_usage(db, uid, user["plan"])[1]
+                    stats["saved_notes"] = [dict(row) for row in db.execute("SELECT folder,title,url FROM saved_notes WHERE owner=? ORDER BY title", (uid,))]
                     stats["subjects"]=[r[0] for r in db.execute("SELECT name FROM subjects WHERE owner=? ORDER BY name",(uid,))]
                     stats["links"]={r["kind"]+r["item"]:r["subject"] for r in db.execute("SELECT * FROM study_links WHERE owner=?",(uid,))}
                     layout=db.execute("SELECT layout FROM island_layout WHERE owner=?",(uid,)).fetchone()
@@ -711,6 +733,25 @@ class Handler(BaseHTTPRequestHandler):
                 db.commit()
                 raise
             return {k:result[k].strip() for k in keys}, None
+        if path == "/api/saved-note":
+            folder = field(data, "folder", 48)
+            url = field(data, "url", 2048)
+            try:
+                address = urlsplit(url)
+                valid = address.scheme in ("https", "http") and address.hostname and not address.username
+            except ValueError:
+                valid = False
+            if not valid or any(char.isspace() or char == chr(92) for char in url):
+                raise Problem(400, "Introduce un enlace web válido.")
+            if not db.execute("SELECT 1 FROM subjects WHERE owner=? AND name=?", (uid, folder)).fetchone():
+                raise Problem(404, "Elige una carpeta de tus asignaturas.")
+            if data.get("remove") is True:
+                db.execute("DELETE FROM saved_notes WHERE owner=? AND folder=? AND url=?", (uid, folder, url))
+                return {}, None
+            title = field(data, "title", 220)
+            db.execute("INSERT INTO saved_notes VALUES(?,?,?,?) ON CONFLICT(owner,folder,url) DO UPDATE SET title=excluded.title",
+                       (uid, folder, title, url))
+            return {"folder": folder, "title": title, "url": url}, None
         if path == "/api/subject":
             name=field(data,"name",48).strip()
             if not name:

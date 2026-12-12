@@ -245,3 +245,7 @@ main nav a {
 .lookup-results article {margin:10px 0;padding:14px;overflow-wrap:anywhere}
 .lookup-results a {font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .lookup-results small {color:#57634f;margin:3px 0}
+.save-note-form {align-items:end}
+.save-note-form label {display:grid;gap:4px;flex:1;min-width:min(100%,150px)}
+.save-note-form input {width:100%;min-width:0}
+.saved-note a {font-weight:750;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
