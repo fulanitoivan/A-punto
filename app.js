@@ -432,12 +432,25 @@ let selectedFile=null;
 const fileInput=$('#photo-input'),filePreview=$('#photo-preview');
 const ACCEPTED=new Set(['image/jpeg','image/png','image/webp','application/pdf','text/plain','text/markdown','text/csv']);
 function clearFile(){if(selectedFile?.preview)URL.revokeObjectURL(selectedFile.preview);selectedFile=null;fileInput.value='';filePreview.hidden=true;$('#photo-thumb').removeAttribute('src');$('#photo-name').textContent='';}
-fileInput.onchange=async()=>{
-  const file=fileInput.files?.[0];if(!file)return;
+let preparingAttachment = false;
+fileInput.onchange = () => {
+  const file = fileInput.files?.[0];
+  if (file) void attachFile(file);
+};
+conversation.addEventListener('paste', event => {
+  if (!event.target.closest('.study-main')) return;
+  const image = [...(event.clipboardData?.files ?? [])].find(file => file.type.startsWith('image/'));
+  if (!image) return;
+  event.preventDefault();
+  void attachFile(image, 'Imagen pegada');
+});
+async function attachFile(file, name = file.name){
+  if (preparingAttachment || fileInput.disabled) return;
   if(!ACCEPTED.has(file.type)&&!(/\.(pdf|txt|md|csv)$/i.test(file.name))){showError('Adjunta una imagen, PDF o documento de texto.');clearFile();return;}
   if(file.size>20*1024*1024&&!file.type.startsWith('image/')){showError('Los documentos pueden ocupar hasta 20 MB.');clearFile();return;}
   if(file.size>30*1024*1024&&file.type.startsWith('image/')){showError('La imagen original debe ocupar menos de 30 MB.');clearFile();return;}
   const mime=ACCEPTED.has(file.type)?file.type:({pdf:'application/pdf',txt:'text/plain',md:'text/markdown',csv:'text/csv'}[file.name.split('.').pop().toLowerCase()]||file.type);
+  preparingAttachment = true;
   try{
     let blob=file;
     if(mime.startsWith('image/')){
@@ -447,13 +460,15 @@ fileInput.onchange=async()=>{
       blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));if(!blob||blob.size>2_000_000)throw new Error('size');
     }
     const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
-    selectedFile={data,mime:mime.startsWith('image/')?'image/jpeg':mime,preview:mime.startsWith('image/')?URL.createObjectURL(blob):null,name:file.name,text:mime.startsWith('text/')?await file.text():null};
+    if (selectedFile?.preview) URL.revokeObjectURL(selectedFile.preview);
+    selectedFile={data,mime:mime.startsWith('image/')?'image/jpeg':mime,preview:mime.startsWith('image/')?URL.createObjectURL(blob):null,name,text:mime.startsWith('text/')?await file.text():null};
     if(selectedFile.text&&selectedFile.text.length>60000)selectedFile.text=selectedFile.text.slice(0,60000);
     if(selectedFile.text){const textBytes=new TextEncoder().encode(selectedFile.text);let binary='';for(const byte of textBytes)binary+=String.fromCharCode(byte);selectedFile.data=btoa(binary);}
     if(selectedFile.preview)$('#photo-thumb').src=selectedFile.preview;else $('#photo-thumb').removeAttribute('src');
-    $('#photo-name').textContent=file.name;filePreview.hidden=false;
+    $('#photo-name').textContent=name;filePreview.hidden=false;
   }catch{clearFile();showError('No se pudo preparar ese archivo. Prueba con otro.');}
-};
+  finally { preparingAttachment = false; }
+}
 $('#remove-photo').onclick=clearFile;
 function makeChatLine(role,text,file){
   const line=node('div',undefined,'chat-line '+role);
@@ -474,7 +489,7 @@ async function send(message,file=selectedFile){
   const fileCopy=file?{...file}:null;
   const userEntry=['user',question||`Adjunto: ${fileCopy.name}`,fileCopy?.data||null,fileCopy?.mime||null,fileCopy?.name||null,fileCopy?.text||null];
   // Añade y pinta el mensaje en el historial antes de esperar la respuesta del servidor.
-  if($('#sendform button').disabled)return false;
+  if(preparingAttachment || $('#sendform button').disabled)return false;
   chatErrors.delete(taskId);
   task.history.push(userEntry);if(activeId===taskId)renderChat();
   button.disabled=true;field.disabled=true;fileInput.disabled=true;
