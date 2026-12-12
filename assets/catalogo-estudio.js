@@ -841,10 +841,77 @@ Expresión Gráfica
 Ciencia de Materiales
 `);
 
+const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
 export function suggest(input, values, id) {
-  const options = document.createElement("datalist");
-  options.id = id;
-  input.setAttribute("list", id);
-  input.after(options);
-  for (const value of [...new Set(values)]) options.append(new Option(value));
+  const panel = document.createElement("div");
+  panel.className = "study-suggestions";
+  panel.id = id;
+  panel.hidden = true;
+  panel.setAttribute("role", "listbox");
+  panel.setAttribute("aria-label", "Sugerencias");
+  input.parentElement.classList.add("suggest-field");
+  input.after(panel);
+  input.autocomplete = "off";
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-controls", id);
+  const items = [...new Set(values)].map(value => ({ value, key:normalize(value) }));
+  let matches = [];
+  let active = -1;
+
+  function close() {
+    panel.hidden = true;
+    active = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  function pick(value) {
+    input.value = value;
+    close();
+  }
+
+  function paint() {
+    close();
+    const words = normalize(input.value.trim()).split(/\s+/);
+    if (!words[0]) return;
+    matches = items.filter(item => words.every(word => item.key.includes(word))).slice(0, 6);
+    panel.replaceChildren();
+    matches.forEach(({value}, index) => {
+      const row = document.createElement("div");
+      row.id = id + "-" + index;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", "false");
+      row.style.setProperty("--suggestion-delay", index * 24 + "ms");
+      row.textContent = value;
+      row.addEventListener("mousedown", event => event.preventDefault());
+      row.addEventListener("click", () => pick(value));
+      panel.append(row);
+    });
+    panel.hidden = !matches.length;
+    input.setAttribute("aria-expanded", String(!panel.hidden));
+  }
+
+  close();
+  input.addEventListener("input", paint);
+  input.addEventListener("focus", paint);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") { close(); return; }
+    if (panel.hidden) return;
+    if (event.key === "Enter" && active >= 0) {
+      event.preventDefault();
+      pick(matches[active].value);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      active = event.key === "ArrowDown"
+        ? (active + 1) % matches.length
+        : (active <= 0 ? matches.length - 1 : active - 1);
+      [...panel.children].forEach((row, i) => row.setAttribute("aria-selected", String(i === active)));
+      input.setAttribute("aria-activedescendant", panel.children[active].id);
+      panel.children[active].scrollIntoView({block:"nearest"});
+    }
+  });
 }
