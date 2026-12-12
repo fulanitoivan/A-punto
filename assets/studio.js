@@ -123,6 +123,40 @@ function subjects() {
   let selected = state.subjects.includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "";
+  const lookup = document.createElement("section");
+  lookup.className = "notes-lookup";
+  list.before(lookup);
+  el(lookup, "h2", "Buscar apuntes");
+  el(lookup, "p", "Busca materiales publicados en Studocu por asignatura y centro.");
+  const search = el(lookup, "form");
+  search.action = "https://www.google.com/search";
+  search.target = "_blank";
+  search.rel = "noopener noreferrer";
+  const subject = el(el(search, "label", "Asignatura"), "input");
+  subject.required = true;
+  subject.maxLength = 100;
+  const school = el(el(search, "label", "Universidad o instituto (opcional)"), "input");
+  school.maxLength = 120;
+  const query = el(search, "input");
+  query.type = "hidden";
+  query.name = "q";
+  const submit = el(search, "button", "Buscar en Studocu ↗", "pill");
+  submit.type = "submit";
+  search.addEventListener("submit", (event) => {
+    const name = subject.value.trim();
+    if (!name) {
+      event.preventDefault();
+      subject.focus();
+      return;
+    }
+    query.value = ["site:studocu.com", "apuntes", name, school.value.trim()]
+      .filter(Boolean).join(" ");
+  });
+  el(lookup, "small", "Se abrirá una búsqueda de Google limitada a Studocu.");
+  const catalogue = link(lookup, "Ir al buscador de Studocu ↗", "https://www.studocu.com/es/search");
+  catalogue.target = "_blank";
+  catalogue.rel = "noopener noreferrer";
+  subject.value = selected;
   function draw() {
     folders.replaceChildren();
     list.replaceChildren();
@@ -133,6 +167,7 @@ function subjects() {
       const matches = items.filter((t) => owner(t) === name);
       const b = button(folders, name || "Sin clasificar", () => {
         selected = name;
+        subject.value = name;
         draw();
       });
       b.setAttribute("aria-pressed", selected === name);

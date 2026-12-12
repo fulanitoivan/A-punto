@@ -230,3 +230,15 @@ main nav a {
     min-width: 0;
   }
 }
+
+.notes-lookup {
+  margin: 20px 0;
+  padding: clamp(14px, 3vw, 24px);
+  border-radius: 20px;
+  background: #e8f0e2;
+  border: 1px solid #ccd9c5;
+}
+.notes-lookup form {margin:12px 0;align-items:end}
+.notes-lookup label {display:grid;gap:4px;flex:1;min-width:min(100%,160px)}
+.notes-lookup input {min-width:0;width:100%}
+.notes-lookup small {display:block;margin-bottom:8px}
