@@ -348,6 +348,375 @@ Kyoto University
 Seoul National University
 Tsinghua University
 Peking University
+Universidad Intercontinental de la Empresa
+Universidad de Bergamo
+Università degli Studi di Firenze
+Università degli Studi di Torino
+Università degli Studi di Pisa
+Università degli Studi di Siena
+Università degli Studi di Trento
+Università degli Studi di Pavia
+Università degli Studi di Genova
+Università degli Studi di Palermo
+Università degli Studi di Catania
+Università Ca’ Foscari Venezia
+Università Iuav di Venezia
+Università degli Studi di Milano-Bicocca
+Università degli Studi di Roma Tor Vergata
+Universität Basel
+Universität Bern
+Universität Lausanne
+Université de Fribourg
+Université de Neuchâtel
+Université de Luxembourg
+Universität Innsbruck
+Universität Graz
+Universität Salzburg
+Johannes Kepler Universität Linz
+Universität Leipzig
+Technische Universität Dresden
+Universität zu Köln
+Universität Bonn
+Universität Münster
+Universität Tübingen
+Universität Göttingen
+Goethe-Universität Frankfurt am Main
+Technische Universität Darmstadt
+Technische Universität Berlin
+Université de Nantes
+Université de Rennes
+Université de Bretagne Occidentale
+Université de Poitiers
+Université de Tours
+Université d’Orléans
+Université de Lorraine
+Université Clermont Auvergne
+Aix-Marseille Université
+Université Côte d’Azur
+Université Lumière Lyon 2
+Université Jean Moulin Lyon 3
+Université de Namur
+Universiteit Antwerpen
+Vrije Universiteit Brussel
+Universiteit Hasselt
+Vrije Universiteit Amsterdam
+Tilburg University
+Universiteit Twente
+Technische Universiteit Eindhoven
+University of Bath
+University of York
+University of Leeds
+University of Sheffield
+University of Nottingham
+University of Southampton
+Newcastle University
+Durham University
+Cardiff University
+Queen’s University Belfast
+University of St Andrews
+University of Aberdeen
+Dublin City University
+University of Galway
+University College Cork
+University of Limerick
+Universidade de Trás-os-Montes e Alto Douro
+Universidade da Beira Interior
+Universidade Fernando Pessoa
+Universidade Portucalense Infante D. Henrique
+Universidade Europeia
+Universidad Autónoma de Aguascalientes
+Universidad Autónoma de Ciudad Juárez
+Universidad Autónoma de Coahuila
+Universidad Autónoma de Chiapas
+Universidad Autónoma de Sinaloa
+Universidad Autónoma de Tamaulipas
+Universidad Autónoma de Tlaxcala
+Universidad Juárez Autónoma de Tabasco
+Universidad Michoacana de San Nicolás de Hidalgo
+Universidad Pedagógica Nacional de México
+El Colegio de México
+Universidad Nacional del Nordeste
+Universidad Nacional de Misiones
+Universidad Nacional de Salta
+Universidad Nacional de Jujuy
+Universidad Nacional de San Luis
+Universidad Nacional de San Juan
+Universidad Nacional de Río Cuarto
+Universidad Nacional de Villa María
+Universidad Nacional de Tierra del Fuego
+Universidad Nacional de Río Negro
+Universidad Nacional de Tres de Febrero
+Universidad Nacional de Lanús
+Universidad Nacional de Moreno
+Universidad Nacional de Hurlingham
+Universidad Alberto Hurtado
+Universidad Finis Terrae
+Universidad de O’Higgins
+Universidad de Aysén
+Universidad de Magallanes
+Universidad de Atacama
+Universidad Arturo Prat
+Universidad Católica del Maule
+Universidad Católica de Temuco
+Universidad Santo Tomás (Chile)
+Universidad de Medellín
+Universidad de Córdoba (Colombia)
+Universidad de Sucre
+Universidad de Pamplona
+Universidad de Boyacá
+Universidad de Ibagué
+Universidad del Tolima
+Universidad Surcolombiana
+Universidad del Quindío
+Universidad Militar Nueva Granada
+Universidad Pontificia Bolivariana
+Universidad Nacional del Altiplano
+Universidad Nacional del Centro del Perú
+Universidad Nacional de Piura
+Universidad Nacional Pedro Ruiz Gallo
+Universidad Nacional de la Amazonía Peruana
+Universidad Continental
+Universidad Católica de Santa María
+Universidad de las Américas (Ecuador)
+Universidad Técnica del Norte
+Universidad Nacional de Loja
+Universidad Estatal de Milagro
+Universidad Politécnica Salesiana
+Universidad de Especialidades Espíritu Santo
+Universidade Federal de São Carlos
+Universidade Federal de São Paulo
+Universidade Federal Fluminense
+Universidade Federal de Goiás
+Universidade Federal do Ceará
+Universidade Federal do Pará
+Universidade Federal do Rio Grande do Norte
+Universidade Federal de Santa Maria
+Universidade Federal de Viçosa
+Universidade Federal de Juiz de Fora
+École Normale Supérieure de Lyon
+Auckland University of Technology
+University of Otago
+University of Canterbury
+Monash University
+University of Queensland
+University of New South Wales
+University of Western Australia
+University of Adelaide
+University of Alberta
+University of Calgary
+Simon Fraser University
+University of Ottawa
+Université Laval
+Queen’s University
+McMaster University
+University of Chicago
+Duke University
+Northwestern University
+Johns Hopkins University
+University of Pennsylvania
+Brown University
+Dartmouth College
+New York University
+Carnegie Mellon University
+Georgia Institute of Technology
+University of Texas at Austin
+University of Washington
+University of Wisconsin–Madison
+University of Illinois Urbana-Champaign
+University of California, San Diego
+University of California, Davis
+University of California, Santa Barbara
+Purdue University
+Pennsylvania State University
+Boston University
+University of Southern California
+University of North Carolina at Chapel Hill
+`);
+
+export const institutos = lines(`
+IES San Isidro (Madrid)
+IES Ramiro de Maeztu (Madrid)
+IES Cardenal Cisneros (Madrid)
+IES Isabel la Católica (Madrid)
+IES Lope de Vega (Madrid)
+IES Cervantes (Madrid)
+IES Barrio de Bilbao (Madrid)
+IES Ciudad de los Poetas (Madrid)
+IES Beatriz Galindo (Madrid)
+IES Príncipe Felipe (Madrid)
+IES Ortega y Gasset (Madrid)
+IES Juan de la Cierva (Madrid)
+IES Las Musas (Madrid)
+IES Antonio Domínguez Ortiz (Madrid)
+IES Julio Verne (Leganés)
+IES La Serna (Fuenlabrada)
+IES Arquitecto Peridis (Leganés)
+IES Europa (Rivas-Vaciamadrid)
+IES Complutense (Alcalá de Henares)
+IES Antonio Machado (Alcalá de Henares)
+Institut Jaume Balmes (Barcelona)
+Institut Milà i Fontanals (Barcelona)
+Institut Verdaguer (Barcelona)
+Institut Joan Boscà (Barcelona)
+Institut Menéndez y Pelayo (Barcelona)
+Institut Montserrat (Barcelona)
+Institut Poeta Maragall (Barcelona)
+Institut Escola del Treball (Barcelona)
+Institut Narcís Monturiol (Barcelona)
+Institut Salvador Espriu (Barcelona)
+Institut Vall d’Hebron (Barcelona)
+Institut Barri Besòs (Barcelona)
+Institut Quatre Cantons (Barcelona)
+Institut Moisès Broggi (Barcelona)
+Institut Bernat Metge (Barcelona)
+Institut Lluís Vives (Barcelona)
+Institut Bellvitge (L’Hospitalet de Llobregat)
+Institut Mercè Rodoreda (L’Hospitalet de Llobregat)
+Institut La Llauna (Badalona)
+Institut Eugeni d’Ors (Badalona)
+Institut Pau Vila (Sabadell)
+Institut Ferran Casablancas (Sabadell)
+Institut Terrassa (Terrassa)
+Institut Investigador Blanxart (Terrassa)
+Institut Lluís de Peguera (Manresa)
+Institut Lluís de Requesens (Molins de Rei)
+Institut Vicenç Plantada (Mollet del Vallès)
+Institut Celestí Bellera (Granollers)
+Institut Antoni Cumella (Granollers)
+Institut Alexandre Deulofeu (Figueres)
+Institut Ramon Muntaner (Figueres)
+Institut Narcís Xifra i Masmitjà (Girona)
+Institut Jaume Vicens Vives (Girona)
+Institut Santiago Sobrequés i Vidal (Girona)
+Institut Montilivi (Girona)
+Institut La Garrotxa (Olot)
+Institut Bosc de la Coma (Olot)
+Institut Martí i Franquès (Tarragona)
+Institut Campclar (Tarragona)
+Institut Baix Camp (Reus)
+Institut Gabriel Ferrater (Reus)
+Institut Manuel de Montsuar (Lleida)
+Institut Samuel Gili i Gaya (Lleida)
+Institut Guindàvols (Lleida)
+IES Lluís Vives (València)
+IES Benlliure (València)
+IES El Clot (València)
+IES Abastos (València)
+IES Jordi de Sant Jordi (València)
+IES Misericòrdia (València)
+IES Cid (València)
+IES Sorolla (València)
+IES Jorge Juan (Alicante)
+IES Miguel Hernández (Alicante)
+IES Figueras Pacheco (Alicante)
+IES Playa San Juan (Alicante)
+IES La Torreta (Elche)
+IES Carrús (Elche)
+IES Ribalta (Castelló de la Plana)
+IES Penyagolosa (Castelló de la Plana)
+IES Triana (Sevilla)
+IES San Isidoro (Sevilla)
+IES Velázquez (Sevilla)
+IES Miguel Servet (Sevilla)
+IES Martínez Montañés (Sevilla)
+IES Murillo (Sevilla)
+IES Portada Alta (Málaga)
+IES Cánovas del Castillo (Málaga)
+IES Vicente Espinel (Málaga)
+IES Universidad Laboral (Málaga)
+IES La Rosaleda (Málaga)
+IES Padre Manjón (Granada)
+IES Ángel Ganivet (Granada)
+IES Mariana Pineda (Granada)
+IES Alhambra (Granada)
+IES Góngora (Córdoba)
+IES Séneca (Córdoba)
+IES Averroes (Córdoba)
+IES Columela (Cádiz)
+IES La Caleta (Cádiz)
+IES Padre Luis Coloma (Jerez)
+IES La Rábida (Huelva)
+IES Fuentepiña (Huelva)
+IES Celia Viñas (Almería)
+IES Nicolás Salmerón y Alonso (Almería)
+IES Virgen del Carmen (Jaén)
+IES Jabalcuz (Jaén)
+IES Miguel Servet (Zaragoza)
+IES Goya (Zaragoza)
+IES Pilar Lorengar (Zaragoza)
+IES Ramón y Cajal (Huesca)
+IES Bajo Aragón (Alcañiz)
+IES Alfonso X el Sabio (Murcia)
+IES Floridablanca (Murcia)
+IES Saavedra Fajardo (Murcia)
+IES Jiménez de la Espada (Cartagena)
+IES Isaac Peral (Cartagena)
+IES El Greco (Toledo)
+IES Alfonso X el Sabio (Toledo)
+IES Guadalerzas (Los Yébenes)
+IES Bachiller Sabuco (Albacete)
+IES Jorge Manrique (Ciudad Real)
+IES Isabel de Castilla (Ávila)
+IES Andrés Laguna (Segovia)
+IES Zorrilla (Valladolid)
+IES Núñez de Arce (Valladolid)
+IES La Merced (Valladolid)
+IES Cardenal López de Mendoza (Burgos)
+IES Félix Rodríguez de la Fuente (Burgos)
+IES Padre Isla (León)
+IES Eras de Renueva (León)
+IES Lucía de Medrano (Salamanca)
+IES Francisco Salinas (Salamanca)
+IES Claudio Moyano (Zamora)
+IES Castelao (Vigo)
+IES Santa Irene (Vigo)
+IES do Castro (Vigo)
+IES Alexandre Bóveda (Vigo)
+IES Eusebio da Guarda (A Coruña)
+IES Ramón Menéndez Pidal (A Coruña)
+IES Rafael Dieste (A Coruña)
+IES Rosalía de Castro (Santiago de Compostela)
+IES Xelmírez I (Santiago de Compostela)
+IES Lucus Augusti (Lugo)
+IES Otero Pedrayo (Ourense)
+IES Valle-Inclán (Pontevedra)
+IES Sánchez Cantón (Pontevedra)
+IES Alfonso II (Oviedo)
+IES Aramo (Oviedo)
+IES Jovellanos (Gijón)
+IES Doña Jimena (Gijón)
+IES Carreño Miranda (Avilés)
+IES Santa Clara (Santander)
+IES José María de Pereda (Santander)
+IES Marqués de Santillana (Torrelavega)
+IES Miguel de Unamuno (Bilbao)
+IES Botikazar (Bilbao)
+IES Koldo Mitxelena (Vitoria-Gasteiz)
+IES Mendebaldea (Vitoria-Gasteiz)
+IES Usandizaga-Peñaflorida-Amara (Donostia)
+IES Xabier Zubiri Manteo (Donostia)
+IES Plaza de la Cruz (Pamplona)
+IES Basoko (Pamplona)
+IES Navarro Villoslada (Pamplona)
+IES Práxedes Mateo Sagasta (Logroño)
+IES Hermanos D’Elhuyar (Logroño)
+IES Zurbarán (Badajoz)
+IES Bárbara de Braganza (Badajoz)
+IES El Brocense (Cáceres)
+IES Al-Qázeres (Cáceres)
+IES Ramon Llull (Palma)
+IES Joan Alcover (Palma)
+IES Josep Maria Llompart (Palma)
+IES Pasqual Calbó i Caldés (Maó)
+IES Santa Maria d’Eivissa (Eivissa)
+IES Pérez Galdós (Las Palmas de Gran Canaria)
+IES Isabel de España (Las Palmas de Gran Canaria)
+IES La Minilla (Las Palmas de Gran Canaria)
+IES Andrés Bello (Santa Cruz de Tenerife)
+IES Canarias Cabrera Pinto (La Laguna)
+IES César Manrique (Arrecife)
+IES Siete Colinas (Ceuta)
+IES Leopoldo Queipo (Melilla)
 `);
 
 export const asignaturas = lines(`
