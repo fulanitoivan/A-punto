@@ -247,3 +247,12 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
   #conversation .photo-preview img { width:30px; height:30px; }
   #conversation .photo-preview img:not([src]) { display:none; }
 }
+
+#conversation .chat-math {
+  display:inline-block;
+  max-width:100%;
+  overflow-x:auto;
+  vertical-align:middle;
+}
+#conversation .chat-math:has(.katex-display) {display:block}
+#conversation .chat-math .katex-display {margin:.45em 0}

@@ -192,9 +192,35 @@ function selectChat(id){
 }
 $('#mobile-task').onchange=e=>selectChat(e.target.value);
 const chatErrors=new Map();
+let mathRenderer;
+function appendAnswerText(target, text) {
+  const pattern = /(?<!\\)(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$([^$\n]+?)\$)/g;
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    target.append(document.createTextNode(text.slice(cursor, match.index)));
+    const formula = match.slice(1).find(value => value !== undefined);
+    const display = match[1] !== undefined || match[2] !== undefined;
+    const element = node('span', formula, 'chat-math');
+    target.append(element);
+    mathRenderer ??= import('./assets/vendor/katex/katex.mjs').catch(() => null);
+    mathRenderer.then(module => {
+      if (!module) return;
+      try {
+        module.default.render(formula.replace(/\\_(?=[{a-zA-Z0-9])/g, '_'), element, {
+          displayMode:display, trust:false, maxExpand:100, maxSize:12
+        });
+      } catch {
+        element.textContent = formula;
+      }
+    });
+    cursor = match.index + match[0].length;
+  }
+  target.append(document.createTextNode(text.slice(cursor)));
+}
 function assistantBubble(message){
   const bubble=node('div',undefined,'bubble assistant answer-copy');
-  const clean=message.replace(/&(?:#x20|#32|nbsp);/gi,' ');
+  const clean=message.replace(/&(?:#x20|#32|nbsp);/gi,' ')
+    .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, formula => formula.replace(/\r?\n/g, ' '));
   let list;
   for(const raw of clean.split(/\r?\n/)){
     const line=raw.trim();
@@ -217,7 +243,9 @@ function assistantBubble(message){
     const term=content.match(/^([^:*]{2,75}\([^()]+\)):\s/);
     if(term)content='**'+term[1]+'**'+content.slice(term[1].length);
     content.split(/\*\*(.+?)\*\*/).forEach((part,index)=>{
-      block.append(index%2?node('strong',part):document.createTextNode(part));
+      const target = index % 2 ? node('strong') : block;
+      if (target !== block) block.append(target);
+      appendAnswerText(target, part);
     });
   }
   return bubble;
