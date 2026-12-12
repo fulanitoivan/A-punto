@@ -531,6 +531,54 @@ Pennsylvania State University
 Boston University
 University of Southern California
 University of North Carolina at Chapel Hill
+Universidad de Monterrey
+Universidad Autónoma de Zacatecas
+Universidad Autónoma de Nayarit
+Universidad Autónoma de Guerrero
+Universidad Autónoma de Campeche
+Universidad Autónoma de Quintana Roo
+Universidad Autónoma de Chapingo
+Universidad Autónoma Agraria Antonio Narro
+Universidad Nacional del Oeste
+Universidad Nacional de José C. Paz
+Universidad Nacional Arturo Jauretche
+Universidad Nacional del Chaco Austral
+Universidad Nacional de Formosa
+Universidad Nacional de Catamarca
+Universidad Nacional de La Rioja (Argentina)
+Universidad Nacional de Chilecito
+Universidad Nacional de la Patagonia San Juan Bosco
+Universidad Nacional de la Patagonia Austral
+Universidad de Los Lagos
+Universidad de Playa Ancha
+Universidad Católica Silva Henríquez
+Universidad Academia de Humanismo Cristiano
+Universidad Autónoma de Chile
+Universidad de Las Américas (Chile)
+Universidad El Bosque
+Universidad de La Salle (Colombia)
+Universidad Autónoma de Bucaramanga
+Universidad Autónoma de Occidente
+Universidad de Ciencias Aplicadas y Ambientales
+Universidad de San Buenaventura
+Universidad Tecnológica de Bolívar
+Universidad del Magdalena
+Universidad de Cundinamarca
+Universidad Nacional Federico Villarreal
+Universidad Nacional de Educación Enrique Guzmán y Valle
+Universidad Nacional del Callao
+Universidad Nacional de Cajamarca
+Universidad Católica Sedes Sapientiae
+Universidad Católica Santo Toribio de Mogrovejo
+Universidad Nacional de Chimborazo
+Universidad Técnica de Manabí
+Universidad Técnica de Machala
+Universidad Estatal Península de Santa Elena
+Universidad Casa Grande
+Universidad del Azuay
+Universidad Católica de Santiago de Guayaquil
+Universidad del Istmo (Guatemala)
+Universidad del Valle de México
 `);
 
 export const institutos = lines(`

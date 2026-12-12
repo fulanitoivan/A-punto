@@ -1,6 +1,6 @@
 import { mixer } from "./ambiente.js";
-import { institutosOficiales } from "./institutos-oficiales.js";
-import { asignaturas, institutos, suggest, universidades } from "./catalogo-estudio.js?v=sugerencias-animadas";
+import { institutosOficiales } from "./institutos-oficiales.js?v=mas-centros";
+import { asignaturas, institutos, suggest, universidades } from "./catalogo-estudio.js?v=mas-centros";
 const $ = (s) => document.querySelector(s),
   root = $("#content"),
   status = $("#status"),
