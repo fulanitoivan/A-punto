@@ -515,7 +515,6 @@ async function send(message,file=selectedFile){
   if(selectedFile===file&&file)clearFile();
   return true;
 }
-$('.prompts').onclick=e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent);};
 $('#sendform').onsubmit=async e=>{
   e.preventDefault();const field=$('#message'),text=field.value;
   if($('#sendform button').disabled||(!text.trim()&&!selectedFile))return;

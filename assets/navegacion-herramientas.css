@@ -1,0 +1,26 @@
+header.tool-header {
+  position:sticky;
+  top:0;
+  z-index:20;
+  width:min(calc(100% - 20px),580px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  padding:8px 12px;
+  border-radius:0 0 18px 18px;
+  background:#242320;
+  color:#fff9ed;
+  box-shadow:0 4px 12px #29231c26;
+}
+.tool-header .brand {font-size:1.2rem}
+.tool-header .brand img {width:23px;height:23px}
+.tool-header .tool-header-links {display:flex;gap:4px;flex-wrap:wrap;font-size:.84rem}
+.tool-header-links a {padding:8px 9px;border-radius:9px}
+.tool-header-links a:first-child {background:#fff6e6;color:#25221f;font-weight:750}
+.tool-header-links a:hover {text-decoration:underline}
+@media(max-width:390px) {
+  .tool-header .tool-header-links {font-size:.77rem}
+  .tool-header-links a {padding-inline:6px}
+}

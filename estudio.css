@@ -271,3 +271,24 @@ body:has(#conversation[open]){overflow:hidden}.study-side{padding:30px 16px 18px
     padding-bottom:8px;
   }
 }
+
+#conversation .study-side #close-chat {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:40px;
+  background:#fff3dc;
+  color:#35271b;
+  font-weight:800;
+  border:1px solid #e5cda9;
+  border-radius:11px;
+  white-space:nowrap;
+}
+#conversation .study-side #close-chat:hover {background:#ffe5bd}
+#conversation .composer > .chat-ai-notice {
+  display:block;
+  margin:6px 0 0;
+  color:#645f55;
+  text-align:center;
+}
