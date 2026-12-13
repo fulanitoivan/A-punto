@@ -429,7 +429,6 @@ function island() {
 async function load() {
   state = await api("studio");
   root.replaceChildren();
-  status.textContent = "";
   let config = {};
   if (page === "objetivos") goals();
   if (page === "asignaturas") subjects();
@@ -442,11 +441,19 @@ async function load() {
     link(root, "Abrir Concentración ↗", "calendario.html?foco=1");
   }
   if (!$("#art canvas"))
-    import("./escenas.js")
+    await import("./escenas.js")
       .then((m) => {
+        $("#cover").hidden = false;
         const scene = m.mount($("#art"), page, config);
         config.attach?.(scene);
       })
       .catch(() => ($("#art").textContent = "✦"));
+  status.textContent = "";
+  $("#cover").hidden = false;
 }
-load().catch((e) => (status.textContent = e.message));
+load().catch(error => {
+  status.textContent = error.message;
+}).finally(() => {
+  status.classList.remove("study-loader");
+  document.querySelector(".study-next").hidden = false;
+});

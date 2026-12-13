@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="assets/apuntes.css" />
     <link rel="stylesheet" href="assets/progreso.css" />
-    <script type="module" src="assets/progreso.js"></script>
+    <script type="module" src="assets/progreso.js?v=carga"></script>
   <script>
 document.documentElement.classList.add('preparing');
 const slowLoad = window.setTimeout(() => {
@@ -22,7 +22,7 @@ window.finishView = () => {
   document.querySelector('.retry-view')?.remove();
   document.documentElement.classList.remove('preparing');
 };
-</script><link rel="stylesheet" href="assets/navegacion-herramientas.css?v=relacionadas"></head>
+</script><link rel="stylesheet" href="assets/navegacion-herramientas.css?v=carga"></head>
   <body>
     <header class="tool-header">
       <a class="brand" href="index.html"
@@ -47,7 +47,7 @@ window.finishView = () => {
       <div id="notice" role="alert"></div>
       <section id="view"></section>
     </main>
-    <section class="study-next" aria-labelledby="study-next-title">
+    <section hidden class="study-next" aria-labelledby="study-next-title">
       <h2 id="study-next-title">Sigue estudiando</h2>
       <div class="study-next-grid">
         <a href="objetivos.html" class="study-next-card sage"><span class="study-next-icon" aria-hidden="true">◎</span><strong>Objetivos diarios</strong><span>Consulta las metas de estudio que te quedan hoy.</span><i aria-hidden="true">↗</i></a>

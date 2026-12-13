@@ -612,7 +612,8 @@ fetch("/api/notes")
   .catch(() => {
     root.textContent = "No se pudieron cargar tus apuntes.";
     btn(root, "Reintentar", () => location.reload());
-  });
+  })
+  .finally(() => { document.querySelector(".study-next").hidden = false; });
 
 function examSetup() {
   const box = page("Modo examen", file.name, home);

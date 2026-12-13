@@ -71,3 +71,5 @@ header.tool-header {
   .study-next-card {transition:transform .18s ease,box-shadow .18s ease}
   .study-next-card:hover {transform:translateY(-3px);box-shadow:0 6px #4e40241c}
 }
+
+.study-next[hidden], #cover[hidden] {display:none!important}

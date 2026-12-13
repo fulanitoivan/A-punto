@@ -34,3 +34,5 @@ function renderCatalog() {
 }
 search.addEventListener('input',renderCatalog);
 renderCatalog();
+
+document.querySelector(".study-next").hidden = false;

@@ -319,4 +319,7 @@ fetch("/api/billing/config")
     uid = data.user_id;
     return load();
   })
-  .catch((e) => ($("#notice").textContent = e.message)).finally(()=>window.finishView?.());
+  .catch((e) => ($("#notice").textContent = e.message)).finally(() => {
+    window.finishView?.();
+    document.querySelector(".study-next").hidden = false;
+  });

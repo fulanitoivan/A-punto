@@ -243,4 +243,4 @@ async function init() {
 }
 init().catch((error) => {
   status.textContent = error.message;
-});
+}).finally(() => { document.querySelector(".study-next").hidden = false; });

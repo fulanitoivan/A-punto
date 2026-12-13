@@ -7,8 +7,8 @@
     <link rel="icon" href="assets/punto.svg" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="assets/studio.css" />
-    <script type="module" src="assets/studio.js"></script>
-  <link rel="stylesheet" href="assets/navegacion-herramientas.css?v=relacionadas"></head>
+    <script type="module" src="assets/studio.js?v=carga"></script>
+  <link rel="stylesheet" href="assets/navegacion-herramientas.css?v=carga"></head>
   <body data-page="isla">
     <header class="tool-header">
       <a class="brand" href="index.html"
@@ -16,18 +16,18 @@
       ><nav class="tool-header-links" aria-label="Navegación de estudio"><a href="calendario.html">← Calendario</a><a href="herramientas.html#progreso">Herramientas</a></nav>
     </header>
     <main>
-      <section id="cover">
+      <section id="cover" hidden>
         <div>
           <h1>Isla de estudio<span>.</span></h1>
           <p id="subtitle"></p>
         </div>
         <div id="art" aria-hidden="true"></div>
       </section>
-      <p role="status" id="status">Cargando tu espacio…</p>
+      <p role="status" id="status" class="study-loader">Cargando tu espacio…</p>
       <div id="content"></div>
 
     </main>
-    <section class="study-next" aria-labelledby="study-next-title">
+    <section hidden class="study-next" aria-labelledby="study-next-title">
       <h2 id="study-next-title">Sigue estudiando</h2>
       <div class="study-next-grid">
         <a href="objetivos.html" class="study-next-card sage"><span class="study-next-icon" aria-hidden="true">◎</span><strong>Objetivos diarios</strong><span>Consulta las metas de estudio que te quedan hoy.</span><i aria-hidden="true">↗</i></a>
