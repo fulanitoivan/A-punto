@@ -563,14 +563,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.result(error.status,{"error":error.message})
         if path == "/api/stripe/webhook":
             return self.send_error(405)
-        if path in ("/api/state","/calendario.html","/chat.html","/registro.html"):
+        protected_pages = ("/calendario.html", "/chat.html", "/asignaturas.html")
+        if path in protected_pages or path in ("/api/state", "/registro.html"):
             with closing(connect()) as db:
                 try:
                     user = self.user(db)
                 except Problem as error:
                     if path == "/api/state":
                         return self.result(error.status, {"error":error.message})
-                    if path in ("/calendario.html","/chat.html"):
+                    if path in protected_pages:
                         return self.redirect("/registro.html?modo=entrar")
                 else:
                     if path == "/registro.html":
@@ -594,13 +595,15 @@ class Handler(BaseHTTPRequestHandler):
                         user_data["messages_month_limit"]=MONTHLY_MESSAGE_LIMITS.get(user["plan"],MONTHLY_MESSAGE_LIMITS["free"])
                         return self.result(200, {"user":user_data,"tasks":list(tasks.values())})
         name = "calendario.html" if path == "/chat.html" else path.lstrip("/") or "index.html"
-        if name in ("calendario.html","registro.html") and path not in ("/"+name, "/chat.html"):
+        if name in ("calendario.html","registro.html","asignaturas.html") and path not in ("/"+name, "/chat.html"):
             return self.redirect("/"+name)
         file = (ROOT / name).resolve()
         if not (name in PUBLIC or (ROOT / "assets") in file.parents) or not file.is_file():
             return self.send_error(404)
         data = file.read_bytes()
         self.send_response(200)
+        if path == "/asignaturas.html":
+            self.send_header("Cache-Control", "private, no-store")
         self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
