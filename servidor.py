@@ -239,7 +239,7 @@ def material_search_text(value):
 def study_material_results(items, subject, center):
     topic_words = set(material_search_text(subject).split()) - {"de", "del", "la", "las", "los", "el", "y"}
     center_name = material_search_text(re.sub(r"\s*\([^()]+\)\s*$", "", center))
-    markers = r"\b(apuntes|apunts|resumen(?:es)?|resum|ejercicios|exercicis|temario|dossier|fichas|study notes|lecture notes)\b"
+    markers = r"\b(apuntes|apunts|resumen(?:es)?|resum|ejercicios|exercicis|temario|dossier|fichas|study notes|lecture notes|material didactico|ejercicios resueltos|problemas resueltos|guia de estudio)\b"
     directory = r"\b(ficha del centro|directorio de centros|datos del centro|oferta educativa|quienes somos|contacto|admisiones)\b"
     results = []
     seen = set()
@@ -258,7 +258,7 @@ def study_material_results(items, subject, center):
         material_text = title_text + " " + material_search_text(path)
         evidence = material_text + " " + material_search_text(description)
         document = (address.hostname in ("www.studocu.com", "studocu.com") and "/document/" in path)
-        if re.search(directory, title_text) or (not document and not re.search(markers, material_text)):
+        if re.search(directory, title_text) or (not document and not re.search(markers, evidence)):
             continue
         if not topic_words.issubset(evidence.split()) or (center_name and center_name not in evidence):
             continue
@@ -276,12 +276,19 @@ def search_study_material(db, user, data):
     api_key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
     if not api_key:
         raise Problem(503, "La búsqueda automática aún no está disponible.")
-    terms = [subject.replace('"', ' ').strip(), re.sub(r"\s*\([^()]+\)\s*$", "", center).replace('"', ' ').strip()]
-    query = " ".join(f'"{term}"' for term in terms if term) + " apuntes"
-    params = urlencode({"q": query, "count": 20, "country": "ES", "safesearch": "strict",
-                        "text_decorations": "false", "result_filter": "web"})
-    request = Request("https://api.search.brave.com/res/v1/web/search?" + params,
-                      headers={"Accept": "application/json", "X-Subscription-Token": api_key})
+    def fetch_materials(search_center):
+        terms = [subject.replace('"', ' ').strip()]
+        if search_center:
+            terms.append(re.sub(r"\s*\([^()]+\)\s*$", "", search_center).replace('"', ' ').strip())
+        query = " ".join(terms) + " apuntes"
+        params = urlencode({"q": query, "count": 20, "country": "ES", "safesearch": "strict",
+                            "text_decorations": "false", "result_filter": "web"})
+        request = Request("https://api.search.brave.com/res/v1/web/search?" + params,
+                          headers={"Accept": "application/json", "X-Subscription-Token": api_key})
+        with urlopen(request, timeout=7) as response:
+            payload = json.loads(response.read(512_000))
+        return study_material_results(payload.get("web", {}).get("results", []), subject, search_center)
+
     today = date.today().isoformat()
     month = today[:7]
     uid, plan = user["id"], user["plan"]
@@ -292,17 +299,25 @@ def search_study_material(db, user, data):
     reserve_usage(db, uid, today, month, 1, MESSAGE_LIMITS.get(plan, 9), MONTHLY_MESSAGE_LIMITS.get(plan, 108))
     db.execute("INSERT INTO notes_usage VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET used=used+1", (uid, period))
     db.commit()
-    try:
-        with urlopen(request, timeout=10) as response:
-            payload = json.loads(response.read(512_000))
-    except (URLError, TimeoutError, OSError, ValueError):
+    def release_search():
         refund_usage(db, uid, today, month, 1)
         db.execute("UPDATE notes_usage SET used=MAX(0,used-1) WHERE owner=? AND day=?", (uid, period))
         db.commit()
-        raise Problem(503, "La búsqueda no está disponible ahora. Puedes reintentarlo sin perder créditos.")
 
-    results = study_material_results(payload.get("web", {}).get("results", []), subject, center)
-    return {"results": results, "quota": {"used": quota["used"] + 1, "limit": quota["limit"]}}
+    center = center.strip()
+    fallback = False
+    try:
+        results = fetch_materials(center)
+        if not results and center:
+            results = fetch_materials("")
+            fallback = bool(results)
+    except (URLError, TimeoutError, OSError, ValueError, TypeError, AttributeError):
+        release_search()
+        raise Problem(503, "La búsqueda no está disponible ahora. No se ha descontado ninguna búsqueda ni crédito.")
+
+    if not results:
+        release_search()
+    return {"results": results, "fallback": fallback, "quota": study_search_usage(db, uid, plan)[1]}
 
 
 
