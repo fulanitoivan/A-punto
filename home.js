@@ -7,10 +7,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){setM
 if('IntersectionObserver' in window) {
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries) if(entry.isIntersecting){
-      entry.target.classList.add('revealed');observer.unobserve(entry.target);
+      entry.target.classList.replace('reveal-pending','revealed');
+      observer.unobserve(entry.target);
     }
   },{threshold:.08});
-  document.querySelectorAll('.reveal').forEach(el=>{observer.observe(el);});
+  document.querySelectorAll('.reveal').forEach(el=>{
+    // Keep content already on screen stable, including on a restored scroll position.
+    if(el.getBoundingClientRect().top < innerHeight) return;
+    el.classList.add('reveal-pending');
+    observer.observe(el);
+  });
 }
 
 import {firstOf,monthName,renderMonth} from './mes.js';

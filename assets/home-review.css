@@ -70,8 +70,9 @@
 .review-quiz b::after {content:"";width:20px;height:11px;border:solid #59835d;border-width:0 0 5px 5px;transform:rotate(-45deg)}
 .home-review-example {border-left:5px solid #9781b5;background:repeating-linear-gradient(0deg,transparent 0 27px,#a8957120 27px 28px),#fffdf6}
 @media (prefers-reduced-motion:no-preference) {
+  .reveal-pending {opacity:0}
   .home-review-steps li.revealed {animation:review-arrive .62s cubic-bezier(.2,.8,.2,1) backwards}
-  .review-search:where(.revealed *) b {animation:review-scan .9s ease-in-out}
+  .revealed .review-search b {animation:review-scan .9s ease-in-out}
   .revealed .review-folder b {animation:review-open .95s ease-in-out}
   .revealed .review-quiz b {animation:review-turn .95s ease-out}
   .home-review-example details[open] p {animation:review-arrive .32s ease-out}
@@ -81,6 +82,7 @@
   @keyframes review-turn {from{transform:rotate(-12deg) rotateY(-80deg)}}
 }
 @media (min-width:671px) and (prefers-reduced-motion:no-preference) {
-  .home-review-steps li.revealed:nth-child(2) {animation-delay:.09s}
-  .home-review-steps li.revealed:nth-child(3) {animation-delay:.18s}
+  .home-review-steps li:nth-child(2) {--arrival-delay:.09s}
+  .home-review-steps li:nth-child(3) {--arrival-delay:.18s}
+  .home-review-steps li.revealed, .home-review-steps li.revealed .review-object b {animation-delay:var(--arrival-delay,0s);animation-fill-mode:backwards}
 }
