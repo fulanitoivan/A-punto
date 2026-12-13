@@ -19,8 +19,10 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
+from html import unescape
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -228,6 +230,44 @@ def study_search_usage(db, uid, plan):
     return period, {"used": used, "limit": FREE_STUDY_SEARCHES if plan == "free" else None}
 
 
+def material_search_text(value):
+    plain = re.sub(r"<[^>]*>", " ", unescape(value))
+    decomposed = unicodedata.normalize("NFKD", plain.casefold())
+    return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in decomposed if not unicodedata.combining(c))))
+
+
+def study_material_results(items, subject, center):
+    topic_words = set(material_search_text(subject).split()) - {"de", "del", "la", "las", "los", "el", "y"}
+    center_name = material_search_text(re.sub(r"\s*\([^()]+\)\s*$", "", center))
+    markers = r"\b(apuntes|apunts|resumen(?:es)?|resum|ejercicios|exercicis|temario|dossier|fichas|study notes|lecture notes)\b"
+    directory = r"\b(ficha del centro|directorio de centros|datos del centro|oferta educativa|quienes somos|contacto|admisiones)\b"
+    results = []
+    seen = set()
+    for item in items:
+        url = item.get("url", "")
+        try:
+            address = urlsplit(url)
+        except ValueError:
+            continue
+        if address.scheme != "https" or not address.hostname or url in seen:
+            continue
+        title = item.get("title", "")
+        description = item.get("description", "")
+        path = unquote(address.path).casefold()
+        title_text = material_search_text(title)
+        material_text = title_text + " " + material_search_text(path)
+        evidence = material_text + " " + material_search_text(description)
+        document = (address.hostname in ("www.studocu.com", "studocu.com") and "/document/" in path)
+        if re.search(directory, title_text) or (not document and not re.search(markers, material_text)):
+            continue
+        if not topic_words.issubset(evidence.split()) or (center_name and center_name not in evidence):
+            continue
+        seen.add(url)
+        results.append({"title": title[:220] or address.hostname, "url": url,
+                        "source": address.hostname, "description": description[:320]})
+    return results[:8]
+
+
 def search_study_material(db, user, data):
     subject = field(data, "subject", 100)
     center = data.get("center", "")
@@ -236,9 +276,9 @@ def search_study_material(db, user, data):
     api_key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
     if not api_key:
         raise Problem(503, "La búsqueda automática aún no está disponible.")
-    terms = [subject.replace('"', ' ').strip(), center.replace('"', ' ').strip()]
+    terms = [subject.replace('"', ' ').strip(), re.sub(r"\s*\([^()]+\)\s*$", "", center).replace('"', ' ').strip()]
     query = " ".join(f'"{term}"' for term in terms if term) + " apuntes"
-    params = urlencode({"q": query, "count": 12, "country": "ES", "safesearch": "strict",
+    params = urlencode({"q": query, "count": 20, "country": "ES", "safesearch": "strict",
                         "text_decorations": "false", "result_filter": "web"})
     request = Request("https://api.search.brave.com/res/v1/web/search?" + params,
                       headers={"Accept": "application/json", "X-Subscription-Token": api_key})
@@ -261,21 +301,9 @@ def search_study_material(db, user, data):
         db.commit()
         raise Problem(503, "La búsqueda no está disponible ahora. Puedes reintentarlo sin perder créditos.")
 
-    results = []
-    seen = set()
-    for item in payload.get("web", {}).get("results", []):
-        url = item.get("url", "")
-        try:
-            address = urlsplit(url)
-        except ValueError:
-            continue
-        if address.scheme != "https" or not address.hostname or url in seen:
-            continue
-        seen.add(url)
-        results.append({"title": item.get("title", "")[:220] or address.hostname,
-                        "url": url, "source": address.hostname,
-                        "description": item.get("description", "")[:320]})
-    return {"results": results[:8], "quota": {"used": quota["used"] + 1, "limit": quota["limit"]}}
+    results = study_material_results(payload.get("web", {}).get("results", []), subject, center)
+    return {"results": results, "quota": {"used": quota["used"] + 1, "limit": quota["limit"]}}
+
 
 
 def lesson_answer(user, task, question, history, attachment=None, study=False, grade_validator=None):

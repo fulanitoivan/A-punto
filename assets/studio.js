@@ -164,7 +164,7 @@ function subjects() {
       paintQuota();
       searchStatus.textContent = data.results.length
         ? "Resultados de la búsqueda"
-        : "No encontramos resultados. Prueba con un nombre de asignatura más corto o sin el centro.";
+        : "No encontramos apuntes para esta búsqueda. Puedes probar con el nombre oficial del centro o quitarlo para buscar apuntes generales.";
       for (const result of data.results) {
         const card = el(results, "article");
         const copy = el(card, "div");
