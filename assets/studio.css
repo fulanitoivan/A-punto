@@ -333,3 +333,9 @@ main nav a {
 .folder-add-note {display:block}
 .folder-add-note summary {cursor:pointer;font-weight:700}
 .folder-add-note form {margin-bottom:0}
+
+.folder-review-form {display:grid}
+.folder-review-form label {display:grid;gap:5px;min-width:0}
+.folder-review-form textarea {font:inherit;width:100%;padding:8px;resize:vertical;border:1px solid #d5ccba;border-radius:8px}
+.folder-review-form input {max-width:100%}
+.folder-review-form .pill {justify-self:start}

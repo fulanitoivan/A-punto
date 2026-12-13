@@ -244,6 +244,66 @@ function subjects() {
     state.saved_notes.push(saved);
     draw();
   }
+  function folderReview(parent, folder) {
+    const details = el(parent, "details", "", "folder-add-note");
+    el(details, "summary", "Repasar esta asignatura con IA");
+    const review = el(details, "form", "", "folder-review-form");
+    el(review, "p", "Genera 5 preguntas a partir de un fragmento o archivo. Puedes repetirlas cuando quieras.");
+    el(review, "small", "Tests nuevos al día: Gratis 1 · Normal 3 · Plus 6. La generación usa créditos del tutor.");
+    const fragment = el(el(review, "label", "Pega un fragmento de tus apuntes"), "textarea");
+    fragment.rows = 4;
+    fragment.maxLength = 20000;
+    const upload = el(el(review, "label", "O sube un PDF o una foto"), "input");
+    upload.type = "file";
+    upload.accept = "application/pdf,image/jpeg,image/png,image/webp";
+    const submit = el(review, "button", "Generar test", "pill");
+    submit.type = "submit";
+    const feedback = el(review, "p");
+    feedback.setAttribute("role", "status");
+    review.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const text = fragment.value.trim();
+      const file = upload.files[0];
+      if ((!text && !file) || (text && file)) {
+        feedback.textContent = "Elige un archivo o pega un fragmento.";
+        return;
+      }
+      const source = file || new File([text], "Apuntes.txt", {type:"text/plain"});
+      if (source.size > 25_000_000) {
+        feedback.textContent = "El archivo debe ocupar como máximo 25 MB.";
+        return;
+      }
+      submit.disabled = true;
+      feedback.textContent = "Preparando tus cinco preguntas…";
+      try {
+        const encoded = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(source);
+        });
+        const pack = await api("notes", {
+          review_folder:folder, subject:folder, title:"Repaso de " + folder,
+          category:"Apuntes", depth:"Breve", outputs:["quiz"],
+          file:encoded, file_name:source.name.slice(0,180), file_mime:source.type,
+        });
+        const item = {...pack, id:String(pack.id), type:"pack", subject:folder, folder_review:true};
+        items.unshift(item);
+        state.links["pack" + pack.id] = folder;
+        if (selected === folder) {
+          draw();
+          status.textContent = "Test guardado. ";
+          const action = link(status, "Empezar el test ↗", "apuntes.html?material=" + pack.id + "&repaso=1");
+          action.focus();
+        }
+      } catch (error) {
+        feedback.textContent = error.message || "No se pudo leer el archivo.";
+      } finally {
+        submit.disabled = false;
+      }
+    };
+  }
   function draw() {
     folders.replaceChildren();
     list.replaceChildren();
@@ -268,6 +328,7 @@ function subjects() {
     const heading = el(bar, "h2", selected || "Sin clasificar");
     heading.tabIndex = -1;
     if (selected) {
+      folderReview(list, selected);
       const details = el(list, "details", "", "folder-add-note");
       el(details, "summary", "Añadir enlace");
       const add = el(details, "form", "", "save-note-form");
@@ -353,7 +414,7 @@ function subjects() {
         t.kind ? "Concentración" : "Abrir",
         t.kind
           ? "calendario.html?foco=" + t.id
-          : (t.exam ? "examen" : "apuntes") + ".html?material=" + t.id,
+          : (t.exam ? "examen" : "apuntes") + ".html?material=" + t.id + (t.folder_review ? "&repaso=1" : ""),
       );
     }
   }

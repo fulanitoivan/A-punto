@@ -505,6 +505,15 @@ function openPack(p, mode = "Leer") {
       );
       book(end, "✓", 3);
       el(end, "p", cards ? "Tarjetas dominadas" : "Respuestas correctas");
+      if (data.folder_review && !cards && miss.length) {
+        const counts = new Map();
+        for (const question of miss) {
+          const topic = question.topic || question.q;
+          counts.set(topic, (counts.get(topic) || 0) + 1);
+        }
+        const topic = [...counts].sort((a,b) => b[1] - a[1])[0][0];
+        el(end, "p", "Empieza repasando: " + topic);
+      }
       if (miss.length)
         btn(
           end,
@@ -581,6 +590,7 @@ function openPack(p, mode = "Leer") {
     draw();
   }
   if (mode !== "Leer" && data.summary) return read(0, mode === "Escuchar");
+  if (mode === "Repaso rápido" && data.folder_review) return run("quiz");
   const box = page(data.subject, p.title, home),
     row = el(box, "div", "", "row");
   if (data.summary) {
@@ -607,7 +617,7 @@ fetch("/api/notes")
     state = await res.json();
     state.used = examMode ? state.exam_used || 0 : state.used || 0;
     const selected=state.packs.find(p=>String(p.id)===new URLSearchParams(location.search).get("material"));
-    if(selected)openPack(selected);else home();
+    if(selected)openPack(selected, new URLSearchParams(location.search).has("repaso") ? "Repaso rápido" : "Leer");else home();
   })
   .catch(() => {
     root.textContent = "No se pudieron cargar tus apuntes.";
