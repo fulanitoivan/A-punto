@@ -326,8 +326,6 @@ def search_study_material(db, user, data):
         release_search()
         raise Problem(503, "La búsqueda no está disponible ahora. No se ha descontado ninguna búsqueda ni crédito.")
 
-    if not results:
-        release_search()
     return {"results": results, "fallback": fallback, "quota": study_search_usage(db, uid, plan)[1]}
 
 

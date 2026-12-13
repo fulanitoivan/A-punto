@@ -143,8 +143,8 @@ function subjects() {
   const quota = el(lookup, "small");
   const paintQuota = () => {
     const {used, limit} = state.search_quota;
-    quota.textContent = limit === null ? "Cada búsqueda con resultados usa 1 crédito." :
-      `${Math.max(0, limit - used)} de ${limit} búsquedas disponibles este mes · 1 crédito por búsqueda con resultados`;
+    quota.textContent = limit === null ? "Cada búsqueda usa 1 crédito." :
+      `${Math.max(0, limit - used)} de ${limit} búsquedas disponibles este mes · 1 crédito por búsqueda`;
   };
   paintQuota();
   el(lookup, "small", "La asignatura y el centro se envían a Brave Search.");
@@ -166,7 +166,7 @@ function subjects() {
         ? (data.fallback
           ? "No encontramos apuntes del centro. Estos son materiales generales de la asignatura."
           : "Resultados de la búsqueda")
-        : "No encontramos apuntes. Esta búsqueda no ha gastado crédito ni cuenta para tu límite.";
+        : "No encontramos apuntes. Prueba con otro nombre de asignatura o un tema concreto.";
       for (const result of data.results) {
         const card = el(results, "article");
         const copy = el(card, "div");
