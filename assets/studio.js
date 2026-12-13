@@ -111,7 +111,7 @@ function form(fields, label, submit) {
 function subjects() {
   $("#subtitle").textContent =
     "Guarda tus apuntes, tareas y exámenes por asignatura.";
-  form(
+  const createFolder = form(
     '<input name="name" aria-label="Asignatura" maxlength="48" placeholder="Nombre de la asignatura" required>',
     "Crear carpeta",
     (d) => api("subject", d),
@@ -124,13 +124,28 @@ function subjects() {
     list = el(root, "div");
   let selected = state.subjects.includes(location.hash.slice(1))
     ? location.hash.slice(1)
-    : "";
+    : state.subjects[0] || "";
   const lookup = document.createElement("section");
   lookup.className = "notes-lookup";
   list.before(lookup);
   el(lookup, "h2", "Buscar apuntes");
-  el(lookup, "p", "Encuentra apuntes publicados en Studocu y otras webs.");
-  const search = el(lookup, "form");
+  const unlocked = state.subjects.length > 0;
+  if (!unlocked) {
+    const gate = el(lookup, "div", "", "folder-gate");
+    const art = el(gate, "div", "", "folder-gate-art");
+    art.setAttribute("aria-hidden", "true");
+    for (const piece of ["back", "paper", "front"]) el(art, "span", "", piece);
+    const copy = el(gate, "div");
+    el(copy, "h3", "Primero, crea una carpeta");
+    el(copy, "p", "Así tendrás dónde guardar los apuntes que encuentres.");
+    button(copy, "Crear mi primera carpeta", () => {
+      createFolder.elements.name.focus();
+    });
+  }
+  const searchPanel = el(lookup, "div");
+  searchPanel.hidden = !unlocked;
+  el(searchPanel, "p", "Encuentra apuntes publicados en Studocu y otras webs.");
+  const search = el(searchPanel, "form");
   const subject = el(el(search, "label", "Asignatura"), "input");
   subject.required = true;
   subject.maxLength = 100;
@@ -140,21 +155,21 @@ function subjects() {
   suggest(school, [...universidades, ...institutos, ...institutosOficiales], "apunto-centers");
   const submit = el(search, "button", "Buscar apuntes", "pill");
   submit.type = "submit";
-  const quota = el(lookup, "small");
+  const quota = el(searchPanel, "small");
   const paintQuota = () => {
     const {used, limit} = state.search_quota;
     quota.textContent = limit === null ? "Cada búsqueda usa 1 crédito." :
       `${Math.max(0, limit - used)} de ${limit} búsquedas disponibles este mes · 1 crédito por búsqueda`;
   };
   paintQuota();
-  el(lookup, "small", "La asignatura y el centro se envían a Brave Search.");
-  const searchStatus = el(lookup, "p");
+  el(searchPanel, "small", "La asignatura y el centro se envían a Brave Search.");
+  const searchStatus = el(searchPanel, "p");
   searchStatus.setAttribute("role", "status");
-  const results = el(lookup, "div", "", "lookup-results");
+  const results = el(searchPanel, "div", "", "lookup-results");
   search.addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = subject.value.trim();
-    if (!name || submit.disabled) return;
+    if (!unlocked || !name || submit.disabled) return;
     submit.disabled = true;
     searchStatus.textContent = "Buscando apuntes…";
     results.replaceChildren();

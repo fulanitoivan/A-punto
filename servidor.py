@@ -279,6 +279,8 @@ def study_material_results(items, subject, center):
 
 
 def search_study_material(db, user, data):
+    if not db.execute("SELECT 1 FROM subjects WHERE owner=? LIMIT 1", (user["id"],)).fetchone():
+        raise Problem(409, "Crea una carpeta antes de buscar apuntes.")
     subject = field(data, "subject", 100)
     center = data.get("center", "")
     if not isinstance(center, str) or len(center) > 120:
