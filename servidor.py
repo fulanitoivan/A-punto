@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -599,6 +599,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect("/"+name)
         file = (ROOT / name).resolve()
         if not (name in PUBLIC or (ROOT / "assets") in file.parents) or not file.is_file():
+            if path.startswith("/api/"):
+                return self.result(404, {"error": "Ruta no encontrada."})
+            if "text/html" in self.headers.get("Accept", "") or path.endswith(".html"):
+                data = (ROOT / "404.html").read_bytes()
+                self.send_response(404)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Vary", "Accept")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             return self.send_error(404)
         data = file.read_bytes()
         self.send_response(200)
