@@ -323,3 +323,13 @@ main nav a {
   @keyframes folder-paper {from {transform:translateY(15px) rotate(0)}}
   @keyframes folder-flap {from {transform:rotateX(0)} 50% {transform:rotateX(-32deg)}}
 }
+
+.subject-browser {margin:20px 0}
+.subject-browser [hidden] {display:none!important}
+.subject-browser .folders h2 {grid-column:1/-1;margin:0}
+.subject-browser .folders button {min-width:0;overflow-wrap:anywhere}
+.folder-heading {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.folder-heading h2 {margin:0;min-width:0;overflow-wrap:anywhere}
+.folder-add-note {display:block}
+.folder-add-note summary {cursor:pointer;font-weight:700}
+.folder-add-note form {margin-bottom:0}

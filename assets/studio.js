@@ -108,6 +108,7 @@ function form(fields, label, submit) {
   };
   return f;
 }
+let folderNavigation;
 function subjects() {
   $("#subtitle").textContent =
     "Guarda tus apuntes, tareas y exámenes por asignatura.";
@@ -120,14 +121,28 @@ function subjects() {
     ...state.tasks.map((t) => ({ ...t, type: "task" })),
     ...state.packs.map((p) => ({ ...p, type: "pack" })),
   ];
-  const folders = el(root, "div", "", "folders"),
-    list = el(root, "div");
-  let selected = state.subjects.includes(location.hash.slice(1))
-    ? location.hash.slice(1)
-    : state.subjects[0] || "";
+  const browser = el(root, "section", "", "subject-browser");
+  const folders = el(browser, "div", "", "folders");
+  const list = el(browser, "div");
+  function readFolder() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.get("vista") === "sin-clasificar") return "";
+    const name = params.get("carpeta");
+    return state.subjects.includes(name) ? name : null;
+  }
+  let selected = readFolder();
+  function openFolder(name) {
+    const params = new URLSearchParams();
+    if (name === "") params.set("vista", "sin-clasificar");
+    else if (name !== null) params.set("carpeta", name);
+    history.pushState(null, "", params.size ? "#" + params : location.pathname + location.search);
+    syncFolder();
+    browser.querySelector("h2")?.focus({preventScroll:true});
+  }
+
   const lookup = document.createElement("section");
   lookup.className = "notes-lookup";
-  list.before(lookup);
+  browser.after(lookup);
   el(lookup, "h2", "Buscar apuntes");
   const unlocked = state.subjects.length > 0;
   if (!unlocked) {
@@ -207,7 +222,15 @@ function subjects() {
       submit.disabled = false;
     }
   });
-  subject.value = selected;
+  subject.value = selected || "";
+  function syncFolder() {
+    selected = readFolder();
+    subject.value = selected || "";
+    draw();
+  }
+  folderNavigation?.abort();
+  folderNavigation = new AbortController();
+  window.addEventListener("popstate", syncFolder, {signal:folderNavigation.signal});
   function folderSelect(parent) {
     const field = el(parent, "select");
     field.setAttribute("aria-label", "Carpeta para guardar");
@@ -227,26 +250,27 @@ function subjects() {
     const owner = (t) =>
       state.links[t.type + t.id] ??
       (state.subjects.includes(t.subject) ? t.subject : "");
-    for (const name of ["", ...state.subjects]) {
-      const matches = items.filter((t) => owner(t) === name);
-      const b = button(folders, name || "Sin clasificar", () => {
-        selected = name;
-        subject.value = name;
-        draw();
-      });
-      b.setAttribute("aria-pressed", selected === name);
-      el(
-        b,
-        "small",
-        matches.length + state.saved_notes.filter(note => note.folder === name).length +
-          " materiales · " +
-          Math.floor(matches.reduce((n, t) => n + (t.seconds || 0), 0) / 60) +
-          " min",
-      );
+    folders.hidden = selected !== null;
+    list.hidden = selected === null;
+    if (selected === null) {
+      const heading = el(folders, "h2", "Mis carpetas");
+      heading.tabIndex = -1;
+      for (const name of [...state.subjects, ""]) {
+        const count = items.filter(item => owner(item) === name).length +
+          state.saved_notes.filter(note => note.folder === name).length;
+        const tile = button(folders, name || "Sin clasificar", () => openFolder(name));
+        el(tile, "small", count + (count === 1 ? " material" : " materiales"));
+      }
+      return;
     }
+    const bar = el(list, "div", "", "folder-heading");
+    button(bar, "← Mis carpetas", () => openFolder(null));
+    const heading = el(bar, "h2", selected || "Sin clasificar");
+    heading.tabIndex = -1;
     if (selected) {
-      el(list, "h2", selected);
-      const add = el(list, "form", "", "save-note-form");
+      const details = el(list, "details", "", "folder-add-note");
+      el(details, "summary", "Añadir enlace");
+      const add = el(details, "form", "", "save-note-form");
       const title = el(el(add, "label", "Título del apunte"), "input");
       title.required = true;
       title.maxLength = 220;
