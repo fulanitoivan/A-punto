@@ -24,3 +24,50 @@ header.tool-header {
   .tool-header .tool-header-links {font-size:.77rem}
   .tool-header-links a {padding-inline:6px}
 }
+
+.study-next {
+  width:min(92%,980px);
+  margin:clamp(28px,5vw,64px) auto;
+  border-top:1px solid #dcd5c7;
+  padding-top:clamp(18px,3vw,30px);
+}
+.study-next h2 {margin:0 0 15px;font-size:clamp(1.35rem,3vw,2rem);letter-spacing:-.04em}
+.study-next-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.study-next-card {
+  position:relative;
+  display:grid;
+  align-content:start;
+  gap:6px;
+  padding:15px 32px 16px 15px;
+  color:#29271f;
+  background:var(--card-color);
+  border:1px solid #41372324;
+  border-radius:17px;
+  box-shadow:0 3px #4e402419;
+  overflow-wrap:anywhere;
+}
+.study-next-card.sage {--card-color:#e4edda}
+.study-next-card.lilac {--card-color:#ede4f6}
+.study-next-card.peach {--card-color:#fae8d5}
+.study-next-card .study-next-icon {
+  display:grid;place-items:center;
+  width:36px;height:36px;
+  margin-bottom:3px;
+  border-radius:10px;
+  background:#fffcf3;
+  box-shadow:0 3px #3a2f211e;
+  font-size:1.28rem;
+}
+.study-next-card span:not(.study-next-icon) {font-size:.87rem;color:#524b40}
+.study-next-card i {position:absolute;top:10px;right:13px;font-style:normal}
+.study-next-card:hover strong {text-decoration:underline}
+@media (max-width:640px) {
+  .study-next-grid {grid-template-columns:1fr}
+  .study-next-card {grid-template-columns:38px 1fr;column-gap:12px}
+  .study-next-card .study-next-icon {grid-row:span 2}
+  .study-next-card span:not(.study-next-icon) {grid-column:2}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .study-next-card {transition:transform .18s ease,box-shadow .18s ease}
+  .study-next-card:hover {transform:translateY(-3px);box-shadow:0 6px #4e40241c}
+}

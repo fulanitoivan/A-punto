@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="assets/apuntes.css" />
     <script type="module" src="assets/apuntes.js"></script>
-  <link rel="stylesheet" href="assets/navegacion-herramientas.css"></head>
+  <link rel="stylesheet" href="assets/navegacion-herramientas.css?v=relacionadas"></head>
   <body class="exam">
     <header class="tool-header">
       <a class="brand" href="calendario.html"
@@ -15,6 +15,14 @@
       ><nav class="tool-header-links" aria-label="Navegación de estudio"><a href="calendario.html">← Calendario</a><a href="herramientas.html#examen">Herramientas</a></nav>
     </header>
     <main tabindex="-1"><span class="study-loader" role="status">Cargando tus exámenes…</span></main>
+    <section class="study-next" aria-labelledby="study-next-title">
+      <h2 id="study-next-title">Sigue estudiando</h2>
+      <div class="study-next-grid">
+        <a href="biblioteca.html" class="study-next-card peach"><span class="study-next-icon" aria-hidden="true">▤</span><strong>Biblioteca de exámenes</strong><span>Encuentra exámenes oficiales para practicar.</span><i aria-hidden="true">↗</i></a>
+        <a href="progreso.html" class="study-next-card lilac"><span class="study-next-icon" aria-hidden="true">↗</span><strong>Mi progreso</strong><span>Consulta tu historial y repasa los fallos de tus exámenes.</span><i aria-hidden="true">↗</i></a>
+        <a href="apuntes.html" class="study-next-card lilac"><span class="study-next-icon" aria-hidden="true">▤</span><strong>Repaso de apuntes</strong><span>Prepara resúmenes, tarjetas y preguntas con tus propios archivos.</span><i aria-hidden="true">↗</i></a>
+      </div>
+    </section>
     <input
       hidden
       id="upload"
