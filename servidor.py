@@ -20,7 +20,7 @@ import sqlite3
 import threading
 import time
 import unicodedata
-from html import unescape
+from html import escape, unescape
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"ayuda.html", "contacto.html", "cookies.html", "condiciones.html", "aviso-legal.html", "privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -612,6 +612,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self.send_error(404)
         data = file.read_bytes()
+        if name == "contacto.html":
+            email = escape(os.environ.get("APUNTO_SUPPORT_EMAIL", "").strip(), quote=True)
+            contact = (f'<p><a href="mailto:{email}">{email}</a></p>' if email
+                       else "<p>El correo de soporte está pendiente de publicar.</p>")
+            data = data.replace(b"<!-- contact -->", contact.encode("utf-8"))
+        if name == "aviso-legal.html":
+            operator = escape(os.environ.get("APUNTO_OPERATOR_DETAILS", "").strip())
+            details = operator or "Los datos del titular están pendientes de publicar."
+            data = data.replace(b"<!-- operator -->", f"<p>{details}</p>".encode("utf-8"))
         self.send_response(200)
         if path == "/asignaturas.html":
             self.send_header("Cache-Control", "private, no-store")
