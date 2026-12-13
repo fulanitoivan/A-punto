@@ -236,10 +236,19 @@ def material_search_text(value):
     return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in decomposed if not unicodedata.combining(c))))
 
 
+def normalize_course_text(text):
+    text = re.sub(r"\b(mates|matematica|matematiques)\b", "matematicas", text)
+    text = re.sub(r"\b(batxillerat|bach)\b", "bachillerato", text)
+    text = re.sub(r"\b(?:primer(?:o)?|1(?:r|er|o|º)?)(?: curso)?(?: de)? bachillerato\b", "1 bachillerato", text)
+    text = re.sub(r"\b(?:segund[oa]|2(?:n|do|o|º)?)(?: curso)?(?: de)? bachillerato\b", "2 bachillerato", text)
+    text = re.sub(r"\bmatematicas (ii|i)\b", lambda m: "matematicas " + ("2" if m[1] == "ii" else "1") + " bachillerato", text)
+    return text
+
+
 def study_material_results(items, subject, center):
-    topic_words = set(material_search_text(subject).split()) - {"de", "del", "la", "las", "los", "el", "y"}
+    topic_words = set(normalize_course_text(material_search_text(subject)).split()) - {"de", "del", "la", "las", "los", "el", "y"}
     center_name = material_search_text(re.sub(r"\s*\([^()]+\)\s*$", "", center))
-    markers = r"\b(apuntes|apunts|resumen(?:es)?|resum|ejercicios|exercicis|temario|dossier|fichas|study notes|lecture notes|material didactico|ejercicios resueltos|problemas resueltos|guia de estudio)\b"
+    markers = r"\b(apuntes|apunts|resumen(?:es)?|resum|ejercicios|exercicis|temario|dossier|fichas|study notes|lecture notes|material didactico|ejercicios resueltos|problemas resueltos|actividades|formulario|guia de estudio)\b"
     directory = r"\b(ficha del centro|directorio de centros|datos del centro|oferta educativa|quienes somos|contacto|admisiones)\b"
     results = []
     seen = set()
@@ -260,7 +269,8 @@ def study_material_results(items, subject, center):
         document = (address.hostname in ("www.studocu.com", "studocu.com") and "/document/" in path)
         if re.search(directory, title_text) or (not document and not re.search(markers, evidence)):
             continue
-        if not topic_words.issubset(evidence.split()) or (center_name and center_name not in evidence):
+        normalized_evidence = normalize_course_text(evidence)
+        if not topic_words.issubset(normalized_evidence.split()) or (center_name and center_name not in evidence):
             continue
         seen.add(url)
         results.append({"title": title[:220] or address.hostname, "url": url,
@@ -277,7 +287,8 @@ def search_study_material(db, user, data):
     if not api_key:
         raise Problem(503, "La búsqueda automática aún no está disponible.")
     def fetch_materials(search_center):
-        terms = [subject.replace('"', ' ').strip()]
+        normalized = normalize_course_text(material_search_text(subject))
+        terms = [normalized or subject]
         if search_center:
             terms.append(re.sub(r"\s*\([^()]+\)\s*$", "", search_center).replace('"', ' ').strip())
         query = " ".join(terms) + " apuntes"
