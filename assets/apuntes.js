@@ -608,6 +608,7 @@ function openPack(p, mode = "Leer") {
   const box = page(data.subject, p.title, home),
     row = el(box, "div", "", "row");
   if (data.summary) {
+    btn(row,"Exportar PDF",()=>import("./exportar.js").then(m=>m.printNotes(p.title,data.summary)));
     if (window.speechSynthesis) playbackSelector(row);
     btn(row, "Diapositivas", () => read());
     if (window.speechSynthesis) btn(row, "Escuchar", () => read(0, true));

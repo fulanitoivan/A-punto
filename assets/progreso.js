@@ -317,6 +317,37 @@ function plan() {
   form.innerHTML =
     '<label>Asignatura<input name="subject" required maxlength="48"></label><label>Fecha del examen<input name="deadline" type="date" required></label><label>Minutos por día de estudio<input type="number" name="minutes" min="5" max="180" value="30" required></label><label>Temas, uno por línea<textarea name="topics" rows="5" required></textarea></label><button class="cta">Crear plan en el calendario</button>';
   form.elements.deadline.min = shift(state.today, 1);
+  const materials = (state.materials || []).flatMap(material=>{
+    try {
+      const data=JSON.parse(material.answer);
+      const topics=(data.summary || []).map(t=>t.title).filter(Boolean);
+      return topics.length ? [{...material,topics}] : [];
+    } catch {return [];}
+  });
+  if(materials.length){
+    const label=document.createElement("label");
+    label.textContent="Usar temas de mis apuntes";
+    const select=add(label,"select");
+    select.add(new Option("Selecciona un documento",""));
+    materials.forEach(m=>select.add(new Option(m.title,String(m.id))));
+    select.onchange=()=>{
+      const material=materials.find(m=>String(m.id)===select.value);
+      if(!material)return;
+      form.elements.subject.value=material.title.slice(0,48);
+      form.elements.topics.value=material.topics.map(t=>t.slice(0,60)).join("\n");
+    };
+    form.prepend(label);
+  }
+  const preview=add(form,"div","","plan-preview");
+  function paintPreview(){
+    const days=Math.round((Date.parse(form.elements.deadline.value)-Date.parse(state.today))/86400000);
+    const topics=form.elements.topics.value.split("\n").filter(t=>t.trim()).length;
+    const minutes=Number(form.elements.minutes.value);
+    preview.textContent=days>0&&topics ? days+" días disponibles · "+topics+" temas · hasta "+(days*minutes)+" minutos de estudio" : "Elige la fecha y los temas para ver tu plan.";
+  }
+  form.addEventListener("input",paintPreview);
+  form.addEventListener("change",paintPreview);
+  paintPreview();
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const b = form.querySelector("button");

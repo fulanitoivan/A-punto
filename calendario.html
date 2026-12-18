@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=lanzamiento"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=chat-navegacion"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
+<html lang="es"><head><link rel="preload" href="assets/dm-sans.ttf" as="font" type="font/ttf" crossorigin><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><meta name="description" content="Planifica tu semana de estudio y practica desde cada tarea con A Punto."><title>Mi calendario · A Punto</title><link rel="icon" href="assets/punto.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="app.js?v=funciones-diciembre"></script><script type="module" src="assets/escritorio.js?v=desk-stage"></script><link rel="stylesheet" href="estudio.css?v=chat-navegacion"><link rel="stylesheet" href="assets/foco.css"><link rel="stylesheet" href="assets/herramientas.css?v=desk2"><script>
 document.documentElement.classList.add('preparing');
 const slowLoad = window.setTimeout(() => {
   const retry = document.createElement('button');
@@ -13,7 +13,7 @@ window.finishView = () => {
   document.querySelector('.retry-view')?.remove();
   document.documentElement.classList.remove('preparing');
 };
-</script><link rel="stylesheet" href="assets/desk-panel.css?v=agenda"><script defer src="assets/desk-menu.js"></script><link rel="stylesheet" href="assets/vendor/katex/katex.min.css"><link rel="stylesheet" href="assets/lanzamiento.css"></head>
+</script><link rel="stylesheet" href="assets/desk-panel.css?v=agenda"><script defer src="assets/desk-menu.js"></script><link rel="stylesheet" href="assets/vendor/katex/katex.min.css"><link rel="stylesheet" href="assets/lanzamiento.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/app-icon-192.png"><link rel="stylesheet" href="/assets/funciones.css?v=1"><script type="module" src="/assets/instalar.js"></script></head>
 <body class="workspace"><header class="calendar-bar desk-bar">
   <a class="brand" href="index.html"><img src="assets/punto.svg" alt="">A Punto</a>
   <a class="desk-switch" href="herramientas.html">Herramientas ↗</a><details class="calendar-menu">
@@ -35,14 +35,14 @@ window.finishView = () => {
 <section class="planner paperbook" aria-label="Calendario mensual"><div class="binding" aria-hidden="true"></div><div class="plannerbar"><div><p class="minor">Calendario mensual</p><h2 id="period"></h2></div><div class="toolbar"><button id="prev" aria-label="Mes anterior">‹</button><button id="today">Hoy</button><button id="next" aria-label="Mes siguiente">›</button><button class="cta" id="add">＋ Añadir tarea</button></div></div><div class="monthgrid" id="month"></div><div class="legend"><span>Deberes</span><span>Examen</span><span>Estudio</span></div></section>
 <section class="day-detail" id="day-detail" hidden><div class="detail-title"><h2 id="day-title"></h2><button id="new-day">＋ Añadir tarea</button></div><div id="day-items"></div></section><p class="storage">Tus tareas y conversaciones se guardan en tu cuenta privada.</p></div><aside class="tool-rail desk-panel" aria-labelledby="desk-panel-title">
   <h2 id="desk-panel-title">Mi escritorio<span aria-hidden="true">.</span></h2>
-  <nav aria-label="Accesos del escritorio">
+  <nav aria-label="Accesos del escritorio"><a class="desk-global-search" href="buscar.html">⌕ Buscar en mi estudio</a>
     <a class="desk-launch" href="herramientas.html">
       <span class="desk-files" aria-hidden="true"><i></i><i></i><i></i></span>
       <strong>Elegir herramienta</strong><span class="desk-arrow" aria-hidden="true">↗</span>
     </a>
     <button id="rail-focus"><span aria-hidden="true" class="desk-glyph dial"></span>Concentración</button>
   </nav>
-  <section class="desk-agenda" aria-label="Agenda y progreso">
+  <section id="reminder-panel" hidden></section><section class="desk-agenda" aria-label="Agenda y progreso">
     <div class="next-task"><h3>Próxima tarea</h3><div id="next-up"></div></div>
     <div class="progress"><h3>Progreso del mes</h3><strong id="counter"></strong><progress id="progress" max="1" value="0" aria-label="Tareas completadas este mes"></progress></div>
   </section>

@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"admin.html","recuperar.html", "feedback.html","ayuda.html", "contacto.html", "cookies.html", "condiciones.html", "aviso-legal.html", "privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"buscar.html","manifest.webmanifest","sw.js","admin.html","recuperar.html", "feedback.html","ayuda.html", "contacto.html", "cookies.html", "condiciones.html", "aviso-legal.html", "privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -593,7 +593,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.result(error.status,{"error":error.message})
         if path == "/api/stripe/webhook":
             return self.send_error(405)
-        protected_pages = ("/calendario.html", "/chat.html", "/asignaturas.html", "/feedback.html")
+        protected_pages = ("/calendario.html", "/chat.html", "/asignaturas.html", "/feedback.html", "/buscar.html")
         if path in protected_pages or path in ("/api/state", "/registro.html"):
             with closing(connect()) as db:
                 try:
@@ -842,6 +842,29 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(429, "Has enviado varios comentarios. Inténtalo más tarde.")
             db.execute("INSERT INTO feedback(owner,category,message,created) VALUES(?,?,?,?)", (uid,category,message,int(time.time())))
             return {}, None
+        if path == "/api/search":
+            query = field(data, "query", 100)
+            needle = material_search_text(query)
+            if not needle.strip():
+                return {"results": []}, None
+            results = []
+            def matches(text):
+                return needle in material_search_text(text or "")
+            for row in db.execute("SELECT id,title,date,kind FROM tasks WHERE owner=? ORDER BY date DESC", (uid,)):
+                if matches(row["title"]):
+                    results.append({"type":row["kind"],"title":row["title"],"detail":row["date"],"url":"calendario.html?task="+row["id"]})
+            for row in db.execute("SELECT id,title,answer FROM study_packs WHERE owner=? ORDER BY id DESC", (uid,)):
+                if matches(row["title"]) or matches(row["answer"]):
+                    try:
+                        exam = bool(json.loads(row["answer"]).get("short"))
+                    except (ValueError, AttributeError):
+                        exam = False
+                    page = "examen.html" if exam else "apuntes.html"
+                    results.append({"type":"Material","title":row["title"],"detail":"Apuntes y preguntas guardados","url":page+"?material="+str(row["id"])})
+            for row in db.execute("SELECT t.id,t.title,m.question,m.answer FROM messages m JOIN tasks t ON t.id=m.task WHERE t.owner=? ORDER BY m.seq DESC", (uid,)):
+                if matches(row["question"]) or matches(row["answer"]):
+                    results.append({"type":"Conversación","title":row["title"],"detail":row["question"][:180],"url":"calendario.html?task="+row["id"]})
+            return {"results":results[:60]}, None
         if path == "/api/study-search":
             return search_study_material(db, current_user, data), None
         if path == "/api/teach":
@@ -967,6 +990,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {"bonus":study_stats(db,uid)["bonus"],"today":today.isoformat(),
                     "sessions":rows("SELECT title,seconds,finished FROM focus_sessions f JOIN tasks t ON t.id=f.task WHERE t.owner=?"),
                     "exams":rows("SELECT id,title,answer,result,started FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND result IS NOT NULL"),
+                    "materials":rows("SELECT id,title,answer FROM study_packs WHERE owner=? ORDER BY id DESC"),
                     "quiz_mistakes":rows("SELECT m.pack,m.question,m.choice,p.title,p.answer FROM quiz_mistakes m JOIN study_packs p ON p.id=m.pack WHERE p.owner=?"),
                     "reviews":rows("SELECT pack,question,day FROM reviews JOIN study_packs ON pack=id WHERE owner=?"),
                     "plans":rows("SELECT p.exam,p.minutes,t.title,t.date,t.done,e.date AS deadline,e.title AS subject FROM study_plan p JOIN tasks t ON p.task=t.id JOIN tasks e ON e.id=p.exam WHERE t.owner=? ORDER BY t.date")},None

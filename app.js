@@ -167,6 +167,7 @@ function selectDay(date){
   $('#day-title').tabIndex=-1;$('#day-title').focus({preventScroll:true});
 }
 function render(){
+  showReminders(tasks, state.user.id);
   updateProgress();
   $('#period').textContent=monthName(month);
   renderMonth($('#month'),month,tasks,{renderTask,selectDay,addDay:addTask,selected,weekStart:state.user.week_start});
@@ -656,3 +657,7 @@ if (viewport) {
 
 import { welcome } from './assets/bienvenida.js';
 welcome();
+
+import { showReminders } from './assets/recordatorios.js';
+const requestedTask = new URLSearchParams(location.search).get("task");
+if(requestedTask && tasks.some(task=>task.id===requestedTask)) openTaskChat(requestedTask);
