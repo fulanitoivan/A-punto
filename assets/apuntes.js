@@ -108,6 +108,8 @@ function home() {
         state.limit;
   warning.id = "warning";
   if (exhausted) box.insertBefore(warning, drop);
+  const reviewLink = el(box, "a", "Repaso inteligente ↗", "cta");
+  reviewLink.href = "progreso.html#fallos";
   const packs = state.packs.filter((p) => {
     try {
       return Boolean(JSON.parse(p.answer)?.short) === examMode;
@@ -561,13 +563,25 @@ function openPack(p, mode = "Leer") {
         const answers = el(box, "div", "", "answers");
         const order = shuffle([0, 1, 2, 3]);
         order.forEach((idx, k) =>
-          btn(answers, "ABCD"[k] + "   " + t.options[idx], () => {
+          btn(answers, "ABCD"[k] + "   " + t.options[idx], async () => {
             const ok = idx === t.correct;
             Array.from(answers.children).forEach((b, j) => {
               b.disabled = true;
               if (order[j] === t.correct) b.className = "right";
               else if (j === k) b.className = "wrong";
             });
+            if (!ok) {
+              try {
+                const response = await fetch("/api/quiz-attempt", {
+                  method: "POST",
+                  headers: {"Content-Type":"application/json","X-A-Punto":"1","X-Cuenta":String(state.user_id)},
+                  body: JSON.stringify({pack:p.id,question:data.quiz.indexOf(t),choice:idx})
+                });
+                if (!response.ok) throw new Error();
+              } catch {
+                el(box,"p","No se pudo guardar este fallo en el repaso inteligente.","error");
+              }
+            }
             const feedback = el(box, "article");
             el(
               feedback,
@@ -821,6 +835,8 @@ function takeExam(pack, data) {
         el(sheet, "p", grade.feedback);
       }
     }
+    const reviewLink = el(box,"a","Repasar mis fallos ↗","cta");
+    reviewLink.href = "progreso.html#fallos";
     btn(box, "Mis exámenes", home);
   }
   if (pack.grade) display(JSON.parse(pack.grade));

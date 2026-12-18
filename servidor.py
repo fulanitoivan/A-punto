@@ -79,6 +79,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS subjects(owner INTEGER,name TEXT,PRIMARY KEY(owner,name));
         CREATE TABLE IF NOT EXISTS study_links(owner INTEGER,kind TEXT,item TEXT,subject TEXT,PRIMARY KEY(owner,kind,item));
         CREATE TABLE IF NOT EXISTS island_layout(owner INTEGER PRIMARY KEY,layout TEXT);
+        CREATE TABLE IF NOT EXISTS quiz_mistakes(pack INTEGER NOT NULL, question INTEGER NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY(pack,question));
         CREATE TABLE IF NOT EXISTS reviews(pack INTEGER,question INTEGER,day TEXT,
             PRIMARY KEY(pack,question,day));
         CREATE TABLE IF NOT EXISTS study_plan(task TEXT PRIMARY KEY, exam TEXT, minutes INTEGER);
@@ -942,6 +943,22 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(400,"Posición incorrecta.")
             db.execute("INSERT OR REPLACE INTO island_layout VALUES(?,?)",(uid,json.dumps(layout)))
             return {},None
+        if path == "/api/quiz-attempt":
+            pid, index, choice = (data.get(key) for key in ("pack", "question", "choice"))
+            if any(type(value) is not int for value in (pid,index,choice)) or not 0 <= choice < 4:
+                raise Problem(400, "Respuesta incorrecta.")
+            row = db.execute("SELECT answer FROM study_packs WHERE id=? AND owner=?", (pid,uid)).fetchone()
+            if not row:
+                raise Problem(404, "Material no encontrado.")
+            material = json.loads(row["answer"])
+            quiz = material.get("quiz", [])
+            if material.get("short") or not 0 <= index < len(quiz):
+                raise Problem(400, "Pregunta incorrecta.")
+            if choice != quiz[index]["correct"]:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("INSERT INTO quiz_mistakes VALUES(?,?,?) ON CONFLICT(pack,question) DO UPDATE SET choice=excluded.choice", (pid,index,choice))
+                db.execute("DELETE FROM reviews WHERE pack=? AND question=?", (pid,index))
+            return {},None
         if path in ("/api/progress","/api/review","/api/plan"):
             today = datetime.now(ZoneInfo("Europe/Madrid")).date()
             if path == "/api/progress":
@@ -950,15 +967,27 @@ class Handler(BaseHTTPRequestHandler):
                 return {"bonus":study_stats(db,uid)["bonus"],"today":today.isoformat(),
                     "sessions":rows("SELECT title,seconds,finished FROM focus_sessions f JOIN tasks t ON t.id=f.task WHERE t.owner=?"),
                     "exams":rows("SELECT id,title,answer,result,started FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND result IS NOT NULL"),
+                    "quiz_mistakes":rows("SELECT m.pack,m.question,m.choice,p.title,p.answer FROM quiz_mistakes m JOIN study_packs p ON p.id=m.pack WHERE p.owner=?"),
                     "reviews":rows("SELECT pack,question,day FROM reviews JOIN study_packs ON pack=id WHERE owner=?"),
                     "plans":rows("SELECT p.exam,p.minutes,t.title,t.date,t.done,e.date AS deadline,e.title AS subject FROM study_plan p JOIN tasks t ON p.task=t.id JOIN tasks e ON e.id=p.exam WHERE t.owner=? ORDER BY t.date")},None
             if path == "/api/review":
                 pid,index=data.get("pack"),data.get("question")
-                if type(pid)!=int or type(index)!=int or not 0<=index<14:
+                if type(pid)!=int or type(index)!=int or not 0<=index:
                     raise Problem(400,"Pregunta incorrecta.")
                 row=db.execute("SELECT answer,result FROM study_packs JOIN exam_grades ON pack=id WHERE owner=? AND id=? AND result IS NOT NULL",(uid,pid)).fetchone()
                 if not row:
-                    raise Problem(404,"Examen no encontrado.")
+                    quiz_row = db.execute("SELECT p.answer FROM quiz_mistakes m JOIN study_packs p ON p.id=m.pack WHERE p.owner=? AND m.pack=? AND m.question=?", (uid,pid,index)).fetchone()
+                    if not quiz_row:
+                        raise Problem(404,"Pregunta no encontrada.")
+                    question = json.loads(quiz_row["answer"])["quiz"][index]
+                    if type(data.get("choice")) is not int or data["choice"] != question["correct"]:
+                        raise Problem(400,"Vuelve a practicar la pregunta.")
+                    db.execute("""INSERT OR IGNORE INTO reviews SELECT ?,?,?
+                                  WHERE (SELECT count(*) FROM reviews WHERE pack=? AND question=?)<2""",
+                               (pid,index,today.isoformat(),pid,index))
+                    return {},None
+                if index>=14:
+                    raise Problem(400,"Pregunta incorrecta.")
                 exam,grade=json.loads(row["answer"]),json.loads(row["result"])
                 if index<10:
                     solution=exam["quiz"][index]["correct"]

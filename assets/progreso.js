@@ -77,10 +77,20 @@ async function load() {
         exam,
         days,
         answer: q.options ? q.options[answer] : answer,
-        feedback: q.why || grade.grades[i - 10].feedback,
+        feedback: i < 10 ? (q.why || "") : grade.grades[i - 10].feedback,
       });
     });
     exam.note = ((score * 10) / 14).toFixed(1);
+  }
+  for (const mistake of state.quiz_mistakes || []) {
+    const data = JSON.parse(mistake.answer);
+    const q = data.quiz[mistake.question];
+    if (!q) continue;
+    state.errors.push({
+      q, i: mistake.question, exam: {id: mistake.pack,title: mistake.title},
+      days: state.reviews.filter(r=>r.pack===mistake.pack && r.question===mistake.question).map(r=>r.day),
+      answer: q.options[mistake.choice], feedback: q.why || "",
+    });
   }
   state.seconds = state.sessions.reduce((n, s) => n + s.seconds, 0);
   const xp =
@@ -187,7 +197,16 @@ function history() {
   );
 }
 function errors() {
-  add(view, "h2", "Cuaderno de fallos");
+  const hero = add(view,"div","","review-hero");
+  add(hero,"span","✓","review-art");
+  add(hero,"h2","Repaso inteligente");
+  add(hero,"p","Practica tus preguntas falladas de tests y exámenes.");
+  const stats = add(view,"div","","review-stats");
+  for (const [label,total] of [["Para hoy",state.errors.filter(e=>e.days.length<2&&!e.days.includes(state.today)).length],["En progreso",state.errors.filter(e=>e.days.length===1).length],["Dominadas",state.errors.filter(e=>e.days.length>=2).length]]) {
+    const card=add(stats,"article");
+    add(card,"strong",String(total));
+    add(card,"p",label);
+  }
   const pending = state.errors.filter((e) => e.days.length < 2);
   add(
     view,
@@ -207,6 +226,25 @@ function errors() {
         ? "Vuelve mañana para el siguiente repaso."
         : "No tienes fallos pendientes.",
     );
+  const groups = new Map();
+  for (const e of state.errors) {
+    const topic = e.q.topic || e.exam.title;
+    const group = groups.get(topic) || {total:0, mastered:0};
+    group.total++;
+    if(e.days.length>=2) group.mastered++;
+    groups.set(topic,group);
+  }
+  if(groups.size) {
+    add(view,"h3","Conceptos y materiales");
+    for(const [topic,group] of [...groups].sort((a,b)=>(b[1].total-b[1].mastered)-(a[1].total-a[1].mastered))){
+      const card=add(view,"article","","review-topic");
+      add(card,"strong",topic);
+      add(card,"p",group.mastered+" de "+group.total+" preguntas dominadas");
+      const bar=add(card,"progress");
+      bar.max=group.total;bar.value=group.mastered;
+      bar.setAttribute("aria-label",topic);
+    }
+  }
   for (const e of state.errors) {
     const d = add(view, "details");
     add(d, "summary", e.q.q + " · " + e.days.length + "/2");
@@ -222,11 +260,17 @@ function errors() {
 function practice(queue) {
   view.replaceChildren();
   const [e, ...rest] = queue;
+  const top = add(view,"div","","review-session");
+  button(top,"← Salir",render);
+  add(top,"p",queue.length+" por practicar");
   add(view, "p", e.exam.title);
   add(view, "h2", e.q.q);
   const panel = add(view, "article");
   async function answer(choice) {
     const correct = e.q.options ? choice === e.q.correct : choice;
+    const controls = [...panel.querySelectorAll("button")];
+    controls.forEach(b=>b.disabled=true);
+    try {
     if (correct) {
       await api("review", { pack: e.exam.id, question: e.i, choice });
       await load();
@@ -238,9 +282,19 @@ function practice(queue) {
     button(view, rest.length ? "Siguiente →" : "Volver al cuaderno", () =>
       rest.length ? practice(rest) : render(),
     );
+    } catch(error) {
+      controls.forEach(b=>b.disabled=false);
+      throw error;
+    }
   }
-  if (e.q.options)
-    e.q.options.forEach((option, i) => button(panel, option, () => answer(i)));
+  if (e.q.options) {
+    const order = e.q.options.map((_,i)=>i);
+    for(let i=order.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
+    order.forEach(i=>button(panel,e.q.options[i],()=>answer(i)));
+  }
   else {
     const field = add(panel, "textarea");
     field.placeholder = "Escribe tu respuesta para compararla";
@@ -252,7 +306,7 @@ function practice(queue) {
       field.disabled = true;
       panel.querySelector("button").remove();
       add(panel, "p", e.q.a);
-      button(panel, "He acertado", () => answer(true));
+      button(panel, "Coincide con mi respuesta", () => answer(true));
       button(panel, "Seguir practicando", () => answer(false));
     });
   }

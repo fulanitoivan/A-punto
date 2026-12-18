@@ -114,3 +114,15 @@
     font-size: 0.85rem;
   }
 }
+.review-hero{position:relative;padding:clamp(20px,4vw,36px);background:#e4eed8;border:1px solid #c8d7b9;border-radius:26px;box-shadow:0 6px #b8c9a9;margin-bottom:24px;min-height:140px;padding-right:clamp(85px,20vw,180px)}
+.review-hero h2{margin:0 0 8px!important;font-size:clamp(1.7rem,4vw,3rem);letter-spacing:-.05em}
+.review-art{position:absolute;right:5%;top:20%;display:grid;place-items:center;width:clamp(60px,13vw,105px);aspect-ratio:1;border-radius:18px;background:linear-gradient(145deg,#fff7df,#e8ca85);color:#528369;font-size:clamp(35px,8vw,65px);font-weight:900;box-shadow:5px 8px #c2a15c,8px 12px 12px #243b2829;transform:rotate(12deg)}
+.review-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.review-stats article{background:#e9dfef;border-radius:18px;padding:14px;box-shadow:0 4px #cbbbd5}
+.review-stats article:nth-child(2){background:#f8e6c6;box-shadow:0 4px #e6c89c}
+.review-stats article:nth-child(3){background:#dcebd8;box-shadow:0 4px #b5c9ad}
+.review-stats strong{font-size:clamp(1.7rem,5vw,3rem);line-height:1}
+.review-topic{margin:10px 0;padding:16px;background:#fffdf6;border-radius:16px}
+.review-topic progress{width:100%}
+.review-session{display:flex;justify-content:space-between;align-items:center}
+@media(prefers-reduced-motion:no-preference){.review-art{animation:review-pop .65s cubic-bezier(.15,.8,.25,1.2)}@keyframes review-pop{from{transform:translateY(12px) rotate(-8deg) scale(.8);opacity:0}}}
