@@ -42,7 +42,7 @@ form.onsubmit=async e=>{
     });
     const data=await response.json();
     if(!response.ok){$('#auth-error').textContent=data.error;return;}
-    location.replace(login && ['normal','plus'].includes(plan) ? 'planes.html?plan='+plan : 'calendario.html');
+    location.replace(login && ['normal','plus'].includes(plan) ? 'planes.html?plan='+plan : (login ? 'calendario.html' : 'calendario.html?bienvenida=1'));
   }catch{$('#auth-error').textContent='No se pudo conectar con A Punto. Vuelve a intentarlo.';}
   finally{$('#auth-submit').disabled=false;}
 };

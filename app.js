@@ -653,3 +653,6 @@ if (viewport) {
   mobileChat.addEventListener('change', fitChatToViewport);
   fitChatToViewport();
 }
+
+import { welcome } from './assets/bienvenida.js';
+welcome();

@@ -17,6 +17,9 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import smtplib
+import ssl
+from email.message import EmailMessage
 import threading
 import time
 import unicodedata
@@ -29,7 +32,7 @@ ROOT = Path(__file__).resolve().parent
 STRIPE_TEST_MODE = os.environ.get("STRIPE_MODE") == "test"
 DATA = Path(os.environ.get("APUNTO_DATA", Path.home() / ".apunto"))
 DB = DATA / ("cuentas-stripe-prueba.sqlite3" if STRIPE_TEST_MODE else "cuentas.sqlite3")
-PUBLIC = {"ayuda.html", "contacto.html", "cookies.html", "condiciones.html", "aviso-legal.html", "privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
+PUBLIC = {"admin.html","recuperar.html", "feedback.html","ayuda.html", "contacto.html", "cookies.html", "condiciones.html", "aviso-legal.html", "privacidad.html","herramientas.html","ensena.html","isla.html","objetivos.html","asignaturas.html","ambiente.html","cuenta-atras.html","progreso.html","examen.html","apuntes.html", "biblioteca.html", "index.html", "registro.html", "calendario.html", "styles.css", "estudio.css",
           "app.js", "cuenta.js", "home.js", "mes.js", "jardin.js", "planes.html", "planes.css", "planes.js"}
 LIFETIME = 7 * 86400
 MESSAGE_LIMITS = {"free": 9, "normal": 36, "plus": 72}
@@ -53,6 +56,9 @@ def initialize():
     DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(connect()) as db:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS password_resets(token TEXT PRIMARY KEY, owner INTEGER NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, owner INTEGER NOT NULL, category TEXT NOT NULL, message TEXT NOT NULL, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS api_errors(day TEXT NOT NULL, status INTEGER NOT NULL, total INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day,status));
         CREATE TABLE IF NOT EXISTS users(
             id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt BLOB NOT NULL,
             verifier BLOB NOT NULL, avatar TEXT NOT NULL DEFAULT '📚', plan TEXT NOT NULL DEFAULT 'free',
@@ -507,8 +513,31 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(401, "Inicia sesión para abrir tu cuenta.")
         return user
 
+    def require_admin(self, db):
+        user = self.user(db)
+        allowed = {email.strip().lower() for email in os.environ.get("APUNTO_ADMIN_EMAILS", "").split(",") if email.strip()}
+        if user["email"] not in allowed or str(user["id"]) not in os.environ.get("APUNTO_ADMIN_IDS", "").split(","):
+            raise Problem(403, "Acceso reservado.")
+        return user
+
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path in ("/admin.html", "/api/admin"):
+            try:
+                with closing(connect()) as db:
+                    self.require_admin(db)
+                    if path == "/api/admin":
+                        return self.result(200, {
+                            "plans": [dict(row) for row in db.execute("SELECT plan,COUNT(*) AS total FROM users GROUP BY plan")],
+                            "active": db.execute("SELECT COUNT(DISTINCT owner) FROM study_days WHERE day>=?", ((date.today()-timedelta(days=6)).isoformat(),)).fetchone()[0],
+                            "usage": [dict(row) for row in db.execute("SELECT day,used FROM service_daily_usage ORDER BY day DESC LIMIT 30")],
+                            "errors": [dict(row) for row in db.execute("SELECT * FROM api_errors ORDER BY day DESC LIMIT 100")],
+                            "feedback": [dict(row) for row in db.execute("SELECT id,category,message,created FROM feedback ORDER BY id DESC LIMIT 100")]
+                        })
+            except Problem as error:
+                if path == "/admin.html" and error.status == 401:
+                    return self.redirect("/registro.html?modo=entrar")
+                return self.result(error.status, {"error": error.message})
         if path == "/api/billing/config":
             ready=stripe_ready()
             output = {"authenticated": False, "test_mode": STRIPE_TEST_MODE}
@@ -563,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.result(error.status,{"error":error.message})
         if path == "/api/stripe/webhook":
             return self.send_error(405)
-        protected_pages = ("/calendario.html", "/chat.html", "/asignaturas.html")
+        protected_pages = ("/calendario.html", "/chat.html", "/asignaturas.html", "/feedback.html")
         if path in protected_pages or path in ("/api/state", "/registro.html"):
             with closing(connect()) as db:
                 try:
@@ -651,6 +680,9 @@ class Handler(BaseHTTPRequestHandler):
                 answer, cookie = self.mutate(db, urlsplit(self.path).path, data)
             self.result(200, answer, cookie)
         except Problem as error:
+            if error.status >= 500:
+                with closing(connect()) as db, db:
+                    db.execute("INSERT INTO api_errors VALUES(?,?,1) ON CONFLICT(day,status) DO UPDATE SET total=total+1", (date.today().isoformat(), error.status))
             self.result(error.status, {"error":error.message})
         except (ValueError, UnicodeError):
             self.result(400, {"error":"Revisa los datos enviados."})
@@ -717,6 +749,53 @@ class Handler(BaseHTTPRequestHandler):
             return self.result(503,{"error":"No se pudo guardar el evento."})
 
     def mutate(self, db, path, data):
+        if path == "/api/reset-request":
+            email = field(data, "email", 254).lower()
+            host = os.environ.get("APUNTO_SMTP_HOST", "")
+            sender = os.environ.get("APUNTO_SMTP_FROM", "")
+            base = os.environ.get("APP_BASE_URL", "").rstrip("/")
+            if not host or not sender or not base.startswith("https://"):
+                raise Problem(503, "La recuperación por correo todavía no está disponible.")
+            with lock:
+                queue = attempts["reset:" + self.client_address[0]]
+                now = time.monotonic()
+                while queue and queue[0] < now-900:
+                    queue.popleft()
+                if len(queue) >= 5:
+                    raise Problem(429, "Espera quince minutos antes de volver a intentarlo.")
+                queue.append(now)
+            row = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if row:
+                token = secrets.token_urlsafe(32)
+                db.execute("DELETE FROM password_resets WHERE owner=? OR expires<=?", (row["id"], time.time()))
+                db.execute("INSERT INTO password_resets VALUES(?,?,?)", (digest(token), row["id"], int(time.time())+1800))
+                message = EmailMessage()
+                message["From"] = sender
+                message["To"] = email
+                message["Subject"] = "Recupera tu cuenta de A Punto"
+                message.set_content("Abre este enlace durante los próximos 30 minutos: " + base + "/recuperar.html#token=" + token)
+                try:
+                    with smtplib.SMTP_SSL(host, int(os.environ.get("APUNTO_SMTP_PORT", "465")), timeout=10, context=ssl.create_default_context()) as mail:
+                        if os.environ.get("APUNTO_SMTP_USER"):
+                            mail.login(os.environ["APUNTO_SMTP_USER"], os.environ.get("APUNTO_SMTP_PASSWORD", ""))
+                        mail.send_message(message)
+                except (OSError, smtplib.SMTPException):
+                    raise Problem(503, "No se pudo enviar el correo. Inténtalo más tarde.")
+            return {}, None
+        if path == "/api/reset-password":
+            token = field(data, "token", 128)
+            password = field(data, "password", 256)
+            if len(password) < 8:
+                raise Problem(400, "Usa al menos ocho caracteres.")
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT owner FROM password_resets WHERE token=? AND expires>?", (digest(token), time.time())).fetchone()
+            if not row:
+                raise Problem(400, "El enlace ha caducado o ya se ha utilizado.")
+            salt = secrets.token_bytes(16)
+            db.execute("UPDATE users SET salt=?,verifier=? WHERE id=?", (salt, derive(password, salt), row["owner"]))
+            db.execute("DELETE FROM password_resets WHERE owner=?", (row["owner"],))
+            db.execute("DELETE FROM sessions WHERE owner=?", (row["owner"],))
+            return {}, ""
         if path in ("/api/register","/api/login"):
             email = field(data,"email",254).lower()
             password = field(data,"password",256)
@@ -731,6 +810,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem(429,"Demasiados intentos. Espera cinco minutos.")
                 queue.append(now)
             if path == "/api/register":
+                if email in {value.strip().lower() for value in os.environ.get("APUNTO_ADMIN_EMAILS", "").split(",")}:
+                    raise Problem(409, "No se pudo crear esta cuenta.")
                 salt = secrets.token_bytes(16)
                 try:
                     uid = db.execute("INSERT INTO users(email,salt,verifier) VALUES(?,?,?)",
@@ -751,6 +832,15 @@ class Handler(BaseHTTPRequestHandler):
         uid = current_user["id"]
         if self.headers.get("X-Cuenta") != str(uid):
             raise Problem(409,"La cuenta activa ha cambiado. Recarga la página.")
+        if path == "/api/feedback":
+            category = field(data, "category", 40)
+            message = field(data, "message", 1500)
+            if category not in ("Error", "Idea", "Otro"):
+                raise Problem(400, "Elige un tipo de comentario.")
+            if db.execute("SELECT COUNT(*) FROM feedback WHERE owner=? AND created>?", (uid, time.time()-3600)).fetchone()[0] >= 5:
+                raise Problem(429, "Has enviado varios comentarios. Inténtalo más tarde.")
+            db.execute("INSERT INTO feedback(owner,category,message,created) VALUES(?,?,?,?)", (uid,category,message,int(time.time())))
+            return {}, None
         if path == "/api/study-search":
             return search_study_material(db, current_user, data), None
         if path == "/api/teach":
